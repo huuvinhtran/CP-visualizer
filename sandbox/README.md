@@ -86,6 +86,13 @@ khởi đầu:
 2. Gọi `run_trace_job(code, stdin, engine_dir="engine", entry="trace_cpp.py")`. Engine
    cần nhận đúng `main.cpp --input input.txt --out trace.json` và ghi file vào `/box`.
 3. Bỏ comment hai dòng `engine` trong `../worker/Dockerfile`.
+4. Tracer phải tự xử lý trường hợp một lệnh `step`/`next` của gdb **không bao giờ trả
+   về** (vòng lặp vô hạn, kể cả viết trên nhiều dòng như `while (true) { x++; }`). Nếu
+   không, sandbox chỉ có thể giết cả tiến trình khi hết giờ, và người dùng chỉ thấy
+   `timeout` mà không có bước nào. Cách làm: ghi trace dần ra file thay vì ghi một lần
+   ở cuối, và có một luồng canh giờ gửi `SIGINT` cho chương trình đang chạy sau vài giây
+   để gdb dừng lại. Khi đó người dùng nhận được trace một phần kèm thông báo "vòng lặp
+   không dừng".
 
 ## Hạn chế đã biết và việc tiếp theo
 

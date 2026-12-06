@@ -1,0 +1,30 @@
+name: sandbox
+
+on:
+  push:
+    paths: ["sandbox/**", ".github/workflows/sandbox.yml"]
+  pull_request:
+    paths: ["sandbox/**", ".github/workflows/sandbox.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài g++, gdb, libseccomp2, pytest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ gdb libseccomp2 python3-pytest
+
+      # Jail cần root để tạo namespace, mount và cgroup. Runner dùng cgroup v2,
+      # nên đây cũng là nơi kiểm chứng nhánh code cgroup v2.
+      - name: Chạy test sandbox
+        working-directory: sandbox
+        run: sudo python3 -m pytest tests -v
+
+      - name: Tự kiểm tra CLI worker
+        working-directory: sandbox
+        run: sudo CPVIZ_REQUIRE_CGROUP=1 python3 -m cpviz_sandbox check

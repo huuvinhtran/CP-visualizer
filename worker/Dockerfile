@@ -1,18 +1,22 @@
 # Worker chạy code người dùng: g++ + gdb + sandbox (namespace, cgroup, seccomp).
 #
-# Dựng (từ gốc repo):   docker build -f worker/Dockerfile -t cpviz-worker .
+# Dựng (từ gốc repo):   docker build -f worker/Dockerfile --target worker -t cpviz-worker .
 # Tự kiểm tra:          docker run --rm --privileged --cgroupns=private cpviz-worker check
 # Trace một file:       docker run --rm --privileged --cgroupns=private -v "$PWD/samples:/in:ro" \
 #                           cpviz-worker trace /in/segment_tree.cpp --input /in/segment_tree.in
+# Chạy 20 bài test phá hoại bên trong container:
+#                       docker build -f worker/Dockerfile --target test -t cpviz-worker-test .
+#                       docker run --rm --privileged --cgroupns=private cpviz-worker-test
 #
 # Vì sao --privileged: mỗi job cần tạo namespace, mount và cgroup riêng (giống Judge0 chạy
 # isolate). Hàng rào chính là jail bên trong; vì vậy hãy chạy container này trên MÁY RIÊNG
 # không giữ bí mật nào (không có khoá DB, khoá API LLM), chỉ được nói chuyện với hàng đợi.
 #
-# CHƯA chạy thử Docker trên máy dựng bản này (không có Docker daemon); jail và toàn bộ test
-# đã chạy trực tiếp trên Linux bằng root.
+# Đã chạy thử (07/12/2026): `check` và 20/20 bài test qua trong container --privileged
+# --cgroupns=private trên máy cgroup v1; CI (.github/workflows/sandbox.yml, job `docker`)
+# dựng đúng file này và chạy lại trên runner cgroup v2.
 
-FROM ubuntu:24.04
+FROM ubuntu:24.04 AS worker
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends g++ gdb python3 libseccomp2 \
@@ -32,3 +36,14 @@ ENV PYTHONPATH=/opt/cpviz \
 
 ENTRYPOINT ["python3", "-m", "cpviz_sandbox"]
 CMD ["check"]
+
+# Ảnh chỉ dùng để test: thêm pytest + bộ chương trình phá hoại. Không deploy ảnh này.
+FROM worker AS test
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3-pytest \
+ && rm -rf /var/lib/apt/lists/*
+COPY sandbox/tests ./tests
+# Trên cgroup v2 phải dời tiến trình của container ra khỏi cgroup gốc trước (luật "không
+# có tiến trình ở nút trong"), nếu không jail không bật được giới hạn RAM/tiến trình.
+ENTRYPOINT ["sh", "-c", "python3 -c 'from cpviz_sandbox.jail import bootstrap_cgroup_v2; bootstrap_cgroup_v2()' && exec python3 -m pytest -p no:cacheprovider tests -v \"$@\"", "--"]
+CMD []

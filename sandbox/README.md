@@ -96,10 +96,13 @@ khởi đầu:
 
 ## Hạn chế đã biết và việc tiếp theo
 
-- **Chưa chạy thử Docker và cgroup v2** (máy dựng không có Docker daemon và dùng cgroup v1).
-  CI trên GitHub Actions (runner dùng cgroup v2) sẽ là lần kiểm chứng đầu tiên cho nhánh v2.
-  Phải chạy `docker run --rm --privileged --cgroupns=private cpviz-worker check` trên máy
-  thật trước khi dùng.
+- **Docker:** đã chạy thử ngày 07/12/2026 trên máy cgroup v1: trong container
+  `--privileged --cgroupns=private`, `check` qua (1,1 s, 213 MB) và 20/20 bài test qua.
+  CI job `docker` dựng đúng `worker/Dockerfile` (`--target worker` và `--target test`) và
+  chạy lại trên runner cgroup v2, nơi `bootstrap_cgroup_v2()` được kiểm chứng lần đầu.
+  Lưu ý: jail gắn `/etc/alternatives` của container vào trong, vì `g++` và `python3` của
+  Ubuntu trỏ qua đó; ảnh tự dựng thiếu thư mục này sẽ báo `No such file or directory: 'g++'`.
+- **cgroup v2 ngoài Docker** đã được CI job `test` kiểm chứng (20/20 qua trên ubuntu-24.04).
 - Worker cần `--privileged` (giống Judge0 chạy isolate). Vì vậy hãy đặt worker trên **máy
   riêng không giữ bí mật**, và chỉ cho nó nói chuyện với hàng đợi.
 - seccomp đang là danh sách chặn (denylist). Có thể siết thành danh sách cho phép sau khi

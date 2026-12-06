@@ -2,9 +2,9 @@ name: sandbox
 
 on:
   push:
-    paths: ["sandbox/**", ".github/workflows/sandbox.yml"]
+    paths: ["sandbox/**", "worker/**", ".github/workflows/sandbox.yml"]
   pull_request:
-    paths: ["sandbox/**", ".github/workflows/sandbox.yml"]
+    paths: ["sandbox/**", "worker/**", ".github/workflows/sandbox.yml"]
   workflow_dispatch:
 
 jobs:
@@ -28,3 +28,23 @@ jobs:
       - name: Tự kiểm tra CLI worker
         working-directory: sandbox
         run: sudo CPVIZ_REQUIRE_CGROUP=1 python3 -m cpviz_sandbox check
+
+  # Chạy đúng cách worker sẽ chạy trên production: trong container --privileged với
+  # cgroup namespace riêng. Kiểm chứng bootstrap_cgroup_v2() và việc jail lồng trong Docker.
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Dựng ảnh worker và ảnh test
+        run: |
+          docker build -f worker/Dockerfile --target worker -t cpviz-worker .
+          docker build -f worker/Dockerfile --target test -t cpviz-worker-test .
+          docker image ls cpviz-worker
+
+      - name: Tự kiểm tra trong container (bắt buộc có cgroup)
+        run: docker run --rm --privileged --cgroupns=private cpviz-worker check
+
+      - name: 20 bài test phá hoại trong container
+        run: docker run --rm --privileged --cgroupns=private cpviz-worker-test

@@ -234,12 +234,16 @@ def test_gdb_trace_end_to_end():
 
 
 def test_gdb_trace_infinite_loop_terminates():
-    code = "int main() { volatile long x = 0; while (true) { x++; } }\n"
-    r = run_trace_job(code)
-    assert r["status"] in ("ok", "timeout")
+    # Một lệnh `next` của gdb có thể không bao giờ trả về trong vòng lặp vô hạn, nên
+    # tracer bị dừng bởi giới hạn CPU (gdb) hoặc thời gian thực, tuỳ máy nào chạm trước.
+    # Điều sandbox phải bảo đảm: luôn dừng trong giới hạn và không lỗi hạ tầng.
+    code = "int main() {\n    volatile long x = 0;\n    while (true) {\n        x++;\n    }\n}\n"
+    limits = TRACE_LIMITS.with_(wall_s=10, cpu_s=8)
+    r = run_trace_job(code, limits=limits)
+    assert r["status"] in ("ok", "timeout", "cpu_limit"), r["status"]
     if r["status"] == "ok":
-        assert r["trace"]["status"] == "step_limit"
-    assert r["sandbox"]["wall_s"] < TRACE_LIMITS.wall_s + SLACK_S
+        assert r["trace"]["status"] in ("step_limit", "tracer_failed")
+    assert r["sandbox"]["wall_s"] < limits.wall_s + SLACK_S
 
 
 def test_gdb_trace_compile_error():

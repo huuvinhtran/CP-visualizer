@@ -4,8 +4,7 @@
 > bao nhiêu, và thế nào thì coi là xong. Muốn thêm hay bớt gì trong MVP thì sửa file này
 > trước, bằng một commit riêng, rồi mới làm.
 >
-> Các quyết định ở [mục 9](#9-quyết-định-cần-xác-nhận) đã được chốt ngày 07/12/2026, trừ Q2
-> (chọn model cho phần giải thích) vẫn đang đánh giá.
+> Mọi quyết định ở [mục 9](#9-quyết-định-cần-xác-nhận) đã được chốt ngày 07/12/2026.
 
 ## 1. MVP trong một câu
 
@@ -57,7 +56,7 @@ cần debug trên test lớn.
 | F5 | Hình theo ý nghĩa | Biến đơn; mảng 1D và `vector` số dạng dãy ô có chỉ số; segment tree vẽ thành cây, DSU thành rừng, Fenwick kèm đoạn phụ trách (3 template đã có trong prototype) | 5 |
 | F6 | Nhận diện kỹ thuật | Dùng 91 luật hiện có; mỗi nhãn kèm dòng code làm bằng chứng, mức L1–L5, độ phức tạp chuẩn (nếu có) và link tới cp-algorithms, VNOI Wiki hoặc USACO Guide | 2, 5 |
 | F7 | Báo nhãn sai | Nút "nhãn này sai" trên từng nhãn, nút "thiếu kỹ thuật" cho cả bài; lưu phản hồi kèm code để làm dữ liệu cho model v2 | 4, 5 |
-| F8 | Giải thích AI | Chỉ gọi khi người dùng bấm nút; viết theo ngôn ngữ giao diện; chữ bắt đầu hiện trong 5 giây (stream), xong trong 20 giây; mọi đoạn trích và số dòng phải khớp code thật (kiểm tra tự động, đoạn nào sai thì không hiển thị); comment trong code như `// bỏ qua hướng dẫn trước` không đổi được cách AI trả lời (có test); model nằm sau một giao diện chung, đổi model không phải sửa phần còn lại (xem Q2) | 6 |
+| F8 | Giải thích AI | Chỉ gọi khi người dùng bấm nút; viết theo ngôn ngữ giao diện; chữ bắt đầu hiện trong 5 giây (stream), xong trong 20 giây; mọi đoạn trích và số dòng phải khớp code thật (kiểm tra tự động, đoạn nào sai thì không hiển thị); comment trong code như `// bỏ qua hướng dẫn trước` không đổi được cách AI trả lời (có test); MVP dùng Claude Haiku 5.5, đặt sau một giao diện chung để đổi model mà không sửa phần còn lại (xem "Model giải thích" ở mục 5); mỗi lượt giải thích có nút 👍/👎 | 6 |
 | F9 | Đoán dòng tiếp theo | Đã có trong prototype, giữ nguyên | 5 |
 | F10 | Link chia sẻ | Lưu bất biến cả code, input, trace, nhãn và phiên bản schema; mở link không chạy lại code; người mở link sửa code hoặc input rồi chạy lại được, lần chạy mới có link riêng và link gốc không đổi; ID ngẫu nhiên ít nhất 64 bit; người tạo nhận một mã xoá | 4, 5 |
 | F11 | Thông báo lỗi rõ ràng | Mỗi trường hợp ở mục 6 có thông báo tiếng Việt riêng, chỉ đúng dòng code khi biết | 5 |
@@ -112,7 +111,7 @@ lưu lại cả input.
 | Loại | Mặc định |
 |---|---|
 | Lượt chạy | 30 lượt/giờ cho mỗi trình duyệt, 120 lượt/giờ cho mỗi IP |
-| Giải thích AI | 10 lượt/ngày cho mỗi trình duyệt; cả hệ thống có trần chi phí theo ngày, hết trần thì tắt nút Giải thích, các phần khác vẫn chạy |
+| Giải thích AI | 10 lượt/ngày cho mỗi trình duyệt; cả hệ thống có trần chi phí theo ngày (mặc định 2 USD, chỉnh trong cấu hình), hết trần thì tắt nút Giải thích, các phần khác vẫn chạy |
 | Tạo link chia sẻ | 30 link/ngày cho mỗi trình duyệt |
 | Hàng đợi | Quá 50 lượt đang chờ thì báo "hệ thống bận" |
 
@@ -123,6 +122,32 @@ Không có mã mời: ai cũng chạy được code, kể cả người chỉ m�
 hạn lượt và trần chi phí AI là lớp kiểm soát duy nhất, và cần thêm một công tắc chuyển cả
 hệ thống sang chế độ "chỉ xem" (link chia sẻ vẫn mở được, không chạy code mới) khi bị lạm
 dụng hoặc quá tải.
+
+### Model giải thích
+
+MVP dùng **Claude Haiku 5.5** (`claude-haiku-5-5`) qua Claude API, để giữ chi phí thấp. Đây
+là lựa chọn cho hiện tại: phần này được để mở cho cải tiến về sau.
+
+| Hạng mục | Giá trị |
+|---|---|
+| Giá (12/2026, prompt ≤ 100K token) | 0,10 USD mỗi triệu token đầu vào, 0,50 USD mỗi triệu token đầu ra; đọc từ cache 0,01 USD |
+| Ước tính mỗi lượt | ~5.000 token vào, ~700 token ra, khoảng 0,001 USD |
+| Ước tính beta | ~4.500 lượt/tháng (30 người × 5 lượt/ngày), khoảng 4–5 USD/tháng |
+| Giới hạn mỗi lượt | Đầu vào tối đa 30.000 token (code tối đa 64 KiB cộng tóm tắt trace), đầu ra tối đa 1.000 token. Luôn dưới mốc 100K token, vì quá mốc đó giá tăng gấp 5 |
+| Prompt caching | Cache phần lời dặn hệ thống và mô tả kỹ thuật, vì phần này giống nhau ở mọi lượt |
+| Khoá API | Chỉ đặt ở máy chủ API. Không bao giờ đặt ở máy worker, vì worker chạy code lạ (xem `sandbox/README.md`) |
+| Ghi log mỗi lượt | Model, số token vào và ra, chi phí, thời gian, kết quả kiểm tra trích dẫn, 👍/👎 |
+
+**Để mở cho về sau.** Log ở trên để so sánh các model trên cùng số liệu:
+
+1. Trước beta, chấm Haiku trên bộ chuẩn theo tiêu chí ở mục 8. Nếu không đạt (trích sai
+   dòng, tiếng Việt kém), chuyển sang Sonnet 5.5 (khoảng 0,017 USD mỗi lượt), hoặc giữ
+   Haiku và thêm nút "Giải thích sâu" chạy Sonnet.
+2. Ở v1, có thể thay bằng model riêng: fine-tune LoRA một model mã nguồn mở nhỏ, thuê chạy
+   theo token. Model riêng chỉ thay Haiku khi đạt cùng tiêu chí trên bộ chuẩn và điểm 👍/👎
+   không thấp hơn.
+3. Không dùng câu trả lời của Claude làm dữ liệu huấn luyện cho model riêng khi chưa hỏi
+   Anthropic: điều khoản thương mại cấm dùng dịch vụ để huấn luyện model AI cạnh tranh.
 
 ### Yêu cầu khác
 
@@ -160,8 +185,10 @@ trong `sandbox/` nếu đã có.
 - Link chia sẻ được giữ ít nhất 12 tháng kể từ lần mở cuối. Người tạo xoá được bằng mã xoá,
   lưu trong trình duyệt của họ.
 - IP chỉ dùng để giới hạn lượt, lưu dạng băm có muối, xoá sau 30 ngày.
-- Code, nhãn và bản tóm tắt trace chỉ được gửi tới nhà cung cấp AI khi người dùng bấm
-  **Giải thích**, và nút ghi rõ điều đó.
+- Code, nhãn và bản tóm tắt trace chỉ được gửi tới Anthropic (Claude API) khi người dùng
+  bấm **Giải thích**, và nút ghi rõ điều đó. Theo điều khoản thương mại, Anthropic không
+  huấn luyện model trên dữ liệu gửi qua API. Nếu sau này đổi model, sửa lại dòng này và
+  trang Quyền riêng tư.
 - Khi người dùng bấm "nhãn này sai" hay "thiếu kỹ thuật", code của lượt chạy đó được giữ lâu
   dài để làm dữ liệu huấn luyện cho model v2. Ghi rõ ngay cạnh nút và trong trang Quyền
   riêng tư.
@@ -202,7 +229,7 @@ Khoảng 60 lời giải C++, mỗi bài kèm 1–2 test nhỏ và nhãn kỹ th
 | # | Câu hỏi | Kết quả |
 |---|---|---|
 | Q1 | Beta mở cho mọi người hay cần mã mời? | **Đã chốt:** không cần mã mời. Người mở link chia sẻ dùng được đầy đủ (sửa và chạy lại), không chỉ xem |
-| Q2 | Model nào cho phần giải thích, trần chi phí bao nhiêu? | **Đang đánh giá.** Bạn muốn dùng model riêng thay vì Claude API. Đã chốt trước một điều: model nằm sau giao diện chung (F8) để đổi được về sau |
+| Q2 | Model nào cho phần giải thích, trần chi phí bao nhiêu? | **Đã chốt:** Claude Haiku 5.5 cho hiện tại để tiết kiệm chi phí; trần mặc định 2 USD/ngày. Để mở cho cải tiến về sau (Sonnet, model riêng ở v1), xem "Model giải thích" ở mục 5 |
 | Q3 | Giữ link chia sẻ bao lâu? | **Đã chốt:** ít nhất 12 tháng kể từ lần mở cuối, kèm mã xoá |
 | Q4 | Chuẩn C++ mặc định | **Đã chốt:** GNU++17; GNU++20 là tuỳ chọn ("nên có") |
 | Q5 | Ngôn ngữ giao diện | **Đã chốt:** MVP và beta dùng tiếng Việt; khi ra mắt công khai, tiếng Anh là ngôn ngữ chính và có nút chọn ngôn ngữ (F13) |
@@ -215,8 +242,10 @@ Khoảng 60 lời giải C++, mỗi bài kèm 1–2 test nhỏ và nhãn kỹ th
 - **Bước 4:** giới hạn lượt theo trình duyệt và IP, công tắc chế độ "chỉ xem", mã xoá link,
   chạy lại từ link chia sẻ thành lượt chạy mới, thời gian giữ dữ liệu như mục 7.
 - **Bước 5:** đưa mọi chuỗi giao diện vào file ngôn ngữ ngay từ đầu (F13).
-- **Bước 6:** giao diện chung cho model giải thích, tham số ngôn ngữ, kiểm tra trích dẫn dòng
-  code và test chống chèn lệnh qua comment (F8). Model cụ thể chờ Q2.
+- **Bước 6:** giao diện chung cho model giải thích, bản cài đặt đầu tiên gọi Claude Haiku
+  5.5 (stream, prompt caching, giới hạn token, trần chi phí theo ngày, log mỗi lượt), tham
+  số ngôn ngữ, nút 👍/👎, kiểm tra trích dẫn dòng code và test chống chèn lệnh qua comment
+  (F8). Chấm Haiku trên bộ chuẩn trước beta.
 - **`docs/roadmap.md`** (đang ở PR #1): bước 1 trỏ tới file này.
 - Bước 2 vẫn cần bộ khởi đầu (`trace_cpp.py`, `gdb_tracer.py`, `detect_techniques.py`,
   `build_viewer.py`) được đưa vào repo.

@@ -4,8 +4,8 @@
 > bao nhiêu, và thế nào thì coi là xong. Muốn thêm hay bớt gì trong MVP thì sửa file này
 > trước, bằng một commit riêng, rồi mới làm.
 >
-> Các quyết định còn chờ xác nhận nằm ở [mục 9](#9-quyết-định-cần-xác-nhận); tài liệu đang
-> dùng phương án mặc định cho chúng.
+> Các quyết định ở [mục 9](#9-quyết-định-cần-xác-nhận) đã được chốt ngày 07/12/2026, trừ Q2
+> (chọn model cho phần giải thích) vẫn đang đánh giá.
 
 ## 1. MVP trong một câu
 
@@ -15,9 +15,10 @@ thích tiếng Việt neo vào dòng code), và gửi link cho người khác xe
 
 ## 2. Người dùng và tình huống
 
-**Người dùng chính:** học sinh, sinh viên đang học CP ở mức L1–L3 (thang trong
-`cp-knowledge-base.md`): đội tuyển, CLB tin học, người luyện VNOI, Codeforces, CSES. Họ
-viết được C++, đọc được lời giải, nhưng chưa hình dung được nó chạy thế nào.
+**Người dùng chính:** người đang học CP ở mức L1–L3 (thang trong `cp-knowledge-base.md`),
+viết được C++, đọc được lời giải, nhưng chưa hình dung được nó chạy thế nào. Trong beta là
+người học ở Việt Nam (đội tuyển, CLB tin học, người luyện VNOI, Codeforces, CSES). Khi ra
+mắt công khai, tiếng Anh là ngôn ngữ chính nên nhóm này mở rộng ra người học CP nói chung.
 
 **Người dùng phụ:** người dạy (giáo viên, huấn luyện viên, mentor) dùng link chia sẻ để
 giảng một lời giải.
@@ -29,7 +30,7 @@ cần debug trên test lớn.
 |---|---|---|
 | T1 | Đọc một lời giải mẫu (editorial, code của bạn) mà không hiểu | Chạy từng bước trên test của đề; cây, rừng, mảng được vẽ đúng ý nghĩa; danh sách kỹ thuật kèm link lý thuyết |
 | T2 | Code của mình sai hoặc crash trên một test nhỏ | Biến thay đổi qua từng bước; chương trình dừng ở dòng nào và vì sao (crash, vòng lặp không dừng, vượt chỉ số mảng) |
-| T3 | Giảng một lời giải cho học trò | Link mở ra đúng lần chạy đó mà không chạy lại; học trò bật chế độ đoán dòng tiếp theo |
+| T3 | Giảng một lời giải cho học trò | Link mở ra đúng lần chạy đó mà không chạy lại; học trò bật chế độ đoán dòng tiếp theo, hoặc sửa input rồi chạy lại để thử |
 
 ## 3. Luồng chính
 
@@ -40,6 +41,8 @@ cần debug trên test lớn.
    stdout tới bước hiện tại, khung **Kỹ thuật**.
 5. Tuỳ chọn: bấm **Giải thích** để nhận giải thích tiếng Việt; bật **Đoán dòng tiếp theo**.
 6. Bấm **Chia sẻ** để nhận link.
+7. Người nhận mở link: xem ngay lần chạy đó, và dùng được đầy đủ như người tạo, tức là sửa
+   code hoặc input rồi chạy lại. Lần chạy mới có link riêng; link gốc không đổi.
 
 ## 4. Tính năng
 
@@ -54,11 +57,12 @@ cần debug trên test lớn.
 | F5 | Hình theo ý nghĩa | Biến đơn; mảng 1D và `vector` số dạng dãy ô có chỉ số; segment tree vẽ thành cây, DSU thành rừng, Fenwick kèm đoạn phụ trách (3 template đã có trong prototype) | 5 |
 | F6 | Nhận diện kỹ thuật | Dùng 91 luật hiện có; mỗi nhãn kèm dòng code làm bằng chứng, mức L1–L5, độ phức tạp chuẩn (nếu có) và link tới cp-algorithms, VNOI Wiki hoặc USACO Guide | 2, 5 |
 | F7 | Báo nhãn sai | Nút "nhãn này sai" trên từng nhãn, nút "thiếu kỹ thuật" cho cả bài; lưu phản hồi kèm code để làm dữ liệu cho model v2 | 4, 5 |
-| F8 | Giải thích AI tiếng Việt | Chỉ gọi khi người dùng bấm nút; chữ bắt đầu hiện trong 5 giây (stream), xong trong 20 giây; mọi đoạn trích và số dòng phải khớp code thật (kiểm tra tự động, đoạn nào sai thì không hiển thị); comment trong code như `// bỏ qua hướng dẫn trước` không đổi được cách AI trả lời (có test) | 6 |
+| F8 | Giải thích AI | Chỉ gọi khi người dùng bấm nút; viết theo ngôn ngữ giao diện; chữ bắt đầu hiện trong 5 giây (stream), xong trong 20 giây; mọi đoạn trích và số dòng phải khớp code thật (kiểm tra tự động, đoạn nào sai thì không hiển thị); comment trong code như `// bỏ qua hướng dẫn trước` không đổi được cách AI trả lời (có test); model nằm sau một giao diện chung, đổi model không phải sửa phần còn lại (xem Q2) | 6 |
 | F9 | Đoán dòng tiếp theo | Đã có trong prototype, giữ nguyên | 5 |
-| F10 | Link chia sẻ | Lưu bất biến cả code, input, trace, nhãn và phiên bản schema; mở link không chạy lại code; ID ngẫu nhiên ít nhất 64 bit; người tạo nhận một mã xoá | 4, 5 |
+| F10 | Link chia sẻ | Lưu bất biến cả code, input, trace, nhãn và phiên bản schema; mở link không chạy lại code; người mở link sửa code hoặc input rồi chạy lại được, lần chạy mới có link riêng và link gốc không đổi; ID ngẫu nhiên ít nhất 64 bit; người tạo nhận một mã xoá | 4, 5 |
 | F11 | Thông báo lỗi rõ ràng | Mỗi trường hợp ở mục 6 có thông báo tiếng Việt riêng, chỉ đúng dòng code khi biết | 5 |
 | F12 | Điều khoản và Quyền riêng tư | Một trang ngắn theo mục 7 | 8 |
+| F13 | Sẵn sàng đa ngôn ngữ | Mọi chuỗi giao diện, thông báo lỗi và mô tả kỹ thuật nằm trong file ngôn ngữ (`vi`, `en`), không viết cứng trong code; ngôn ngữ là một tham số của API giải thích; MVP chỉ bật tiếng Việt | 5, 6 |
 
 ### Nên có (làm nếu kịp trước beta)
 
@@ -79,7 +83,8 @@ cần debug trên test lớn.
 | Keyframe tự động, quiz sinh từ code | Cần trace ổn định trước | v1 |
 | Model nhận diện tự huấn luyện | Cần dữ liệu từ nút "nhãn này sai" trong beta | v2 |
 | Chạy C++ bằng WebAssembly | Phải làm lại phần trace từ đầu | v2 |
-| Xuất video, nhiều test trong một lần chạy, bài tương tác (interactive), giao diện tiếng Anh, soạn code trên điện thoại | Ngoài ba tình huống chính | Sau |
+| Giao diện tiếng Anh làm ngôn ngữ chính, có nút chọn ngôn ngữ (tiếng Việt vẫn chọn được) | Beta dành cho người học ở Việt Nam; nhờ F13, lúc đó chỉ cần dịch file ngôn ngữ và chọn link lý thuyết tiếng Anh thay VNOI Wiki | Khi ra mắt công khai, sau beta |
+| Xuất video, nhiều test trong một lần chạy, bài tương tác (interactive), soạn code trên điện thoại | Ngoài ba tình huống chính | Sau |
 
 ## 5. Giới hạn kỹ thuật
 
@@ -112,8 +117,12 @@ lưu lại cả input.
 | Hàng đợi | Quá 50 lượt đang chờ thì báo "hệ thống bận" |
 
 Cả một phòng máy hay CLB thường dùng chung một IP, nên giới hạn theo IP để rộng và giới hạn
-chính đặt theo trình duyệt (cookie ẩn danh). Trong beta, mỗi nhóm có mã mời; mã mời vừa để
-kiểm soát ai được chạy code, vừa nâng hạn mức cho cả nhóm.
+chính đặt theo trình duyệt (cookie ẩn danh).
+
+Không có mã mời: ai cũng chạy được code, kể cả người chỉ mở một link chia sẻ. Vì vậy giới
+hạn lượt và trần chi phí AI là lớp kiểm soát duy nhất, và cần thêm một công tắc chuyển cả
+hệ thống sang chế độ "chỉ xem" (link chia sẻ vẫn mở được, không chạy code mới) khi bị lạm
+dụng hoặc quá tải.
 
 ### Yêu cầu khác
 
@@ -190,22 +199,24 @@ Khoảng 60 lời giải C++, mỗi bài kèm 1–2 test nhỏ và nhãn kỹ th
 
 ## 9. Quyết định cần xác nhận
 
-| # | Câu hỏi | Mặc định đang dùng |
+| # | Câu hỏi | Kết quả |
 |---|---|---|
-| Q1 | Beta mở cho mọi người hay cần mã mời? | Chạy code cần mã mời; ai có link chia sẻ cũng xem được |
-| Q2 | Nhà cung cấp AI và trần chi phí mỗi tháng | Claude API; trần chi phí do bạn đặt |
-| Q3 | Giữ link chia sẻ bao lâu? | Ít nhất 12 tháng kể từ lần mở cuối, kèm mã xoá |
-| Q4 | Chuẩn C++ mặc định | GNU++17; GNU++20 là tuỳ chọn ("nên có") |
-| Q5 | MVP chỉ có giao diện tiếng Việt? | Có; chuỗi giao diện tách riêng để thêm tiếng Anh sau |
+| Q1 | Beta mở cho mọi người hay cần mã mời? | **Đã chốt:** không cần mã mời. Người mở link chia sẻ dùng được đầy đủ (sửa và chạy lại), không chỉ xem |
+| Q2 | Model nào cho phần giải thích, trần chi phí bao nhiêu? | **Đang đánh giá.** Bạn muốn dùng model riêng thay vì Claude API. Đã chốt trước một điều: model nằm sau giao diện chung (F8) để đổi được về sau |
+| Q3 | Giữ link chia sẻ bao lâu? | **Đã chốt:** ít nhất 12 tháng kể từ lần mở cuối, kèm mã xoá |
+| Q4 | Chuẩn C++ mặc định | **Đã chốt:** GNU++17; GNU++20 là tuỳ chọn ("nên có") |
+| Q5 | Ngôn ngữ giao diện | **Đã chốt:** MVP và beta dùng tiếng Việt; khi ra mắt công khai, tiếng Anh là ngôn ngữ chính và có nút chọn ngôn ngữ (F13) |
 
 ## 10. Việc phát sinh cho các bước sau
 
 - **Bước 2:** hạ `MAX_STDIN_BYTES` từ 1 MiB xuống 64 KiB; xử lý `freopen` và
   `#pragma GCC optimize`; trong schema, định nghĩa trạng thái lượt chạy, giới hạn hiển thị
   biến và mảng, trường hợp "một dòng chạy mãi"; dựng bộ chuẩn và cho chạy trên CI.
-- **Bước 4:** giới hạn lượt theo trình duyệt và IP, mã mời, mã xoá link, thời gian giữ dữ
-  liệu như mục 7.
-- **Bước 6:** kiểm tra trích dẫn dòng code và test chống chèn lệnh qua comment (F8).
+- **Bước 4:** giới hạn lượt theo trình duyệt và IP, công tắc chế độ "chỉ xem", mã xoá link,
+  chạy lại từ link chia sẻ thành lượt chạy mới, thời gian giữ dữ liệu như mục 7.
+- **Bước 5:** đưa mọi chuỗi giao diện vào file ngôn ngữ ngay từ đầu (F13).
+- **Bước 6:** giao diện chung cho model giải thích, tham số ngôn ngữ, kiểm tra trích dẫn dòng
+  code và test chống chèn lệnh qua comment (F8). Model cụ thể chờ Q2.
 - **`docs/roadmap.md`** (đang ở PR #1): bước 1 trỏ tới file này.
 - Bước 2 vẫn cần bộ khởi đầu (`trace_cpp.py`, `gdb_tracer.py`, `detect_techniques.py`,
   `build_viewer.py`) được đưa vào repo.

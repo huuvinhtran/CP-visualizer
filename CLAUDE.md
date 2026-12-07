@@ -18,24 +18,28 @@ app chạy từng bước, vẽ trạng thái theo ngữ nghĩa thuật toán, v
 5. **Tương tác chủ động** (đoán bước tiếp theo, quiz từ chính code) quan trọng hơn hình đẹp
    (meta-study Hundhausen et al. 2002; engagement taxonomy Naps et al.).
 
-## Cấu trúc repo (bộ khởi đầu)
+## Cấu trúc repo
 
 ```
 CLAUDE.md                         # file này
 .mcp.json                         # MCP server cho Claude Code: context7, playwright, github
-.claude/skills/cp-visualizer/     # prototype + skill (dùng được cả trong Claude Code và claude.ai)
-  scripts/gdb_tracer.py           #   chạy trong gdb: bước từng dòng, ghi trạng thái
-  scripts/trace_cpp.py            #   biên dịch + gọi gdb, trả trace JSON
-  scripts/detect_techniques.py    #   ~90 luật nhận diện kỹ thuật + độ phức tạp
+engine/cpviz_engine/              # lõi (chỉ thư viện chuẩn Python), bước 2 của lộ trình
+  trace_cpp.py                    #   biên dịch + gọi gdb, trả trace JSON (điểm vào trong sandbox)
+  gdb_tracer.py                   #   chạy trong gdb: ghi trạng thái từng bước
+  detect_techniques.py            #   91 luật nhận diện kỹ thuật + độ phức tạp
+sandbox/                          # jail chạy code người dùng (namespace, cgroup, seccomp), bước 3
+worker/Dockerfile                 # ảnh worker: g++ + gdb + sandbox + engine
+.claude/skills/cp-visualizer/     # skill cho Claude (dùng engine/), viewer HTML prototype
   scripts/build_viewer.py         #   trace + detection -> HTML tự chứa
-  scripts/cpviz.py                #   một lệnh chạy cả 3 bước
+  scripts/cpviz.py                #   một lệnh chạy cả trace + nhận diện + viewer
   references/cp-knowledge-base.md #   bản đồ kiến thức CP (L1–L5, dấu hiệu code)
   references/trace-schema.md      #   định dạng trace JSON
 .claude/agents/                   # subagent chuyên trách
 .claude/commands/visualize.md     # /visualize <file.cpp> [input]
 samples/                          # code CP mẫu + input
-tests/test_cpviz.py               # test hồi quy
-docs/                             # nghiên cứu, kiến trúc, công cụ Claude
+tests/test_cpviz.py               # test hồi quy engine
+tools/package_skill.py            # đóng gói skill thành file .skill tự chứa
+docs/                             # lộ trình, phạm vi MVP, nghiên cứu, công cụ Claude
 ```
 
 ## Lệnh thường dùng
@@ -46,7 +50,7 @@ python3 .claude/skills/cp-visualizer/scripts/cpviz.py samples/segment_tree.cpp \
         --input samples/segment_tree.in --html out/segment_tree.html
 
 # chỉ nhận diện kỹ thuật
-python3 .claude/skills/cp-visualizer/scripts/detect_techniques.py samples/lca.cpp --pretty
+python3 engine/cpviz_engine/detect_techniques.py samples/lca.cpp --pretty
 
 # test hồi quy (thêm --trace để test cả tracer, cần g++ + gdb)
 python3 tests/test_cpviz.py --trace
@@ -57,6 +61,7 @@ Yêu cầu: Python 3.10+, g++, gdb có Python (Ubuntu: `apt install g++ gdb`). K
 ## Quy ước
 
 - Văn bản hiển thị cho người dùng: tiếng Việt. Tên biến/hàm trong code: tiếng Anh.
+- Mỗi thay đổi là một commit có message mô tả rõ làm gì và vì sao (`loại(phạm vi): tóm tắt`).
 - Mỗi luật nhận diện mới phải có ít nhất 1 file mẫu trong `samples/` và 1 dòng trong
   `EXPECTED` của `tests/test_cpviz.py`. Chạy test trước khi commit.
 - Không thêm dependency ngoài thư viện chuẩn Python cho phần lõi (tracer, detector).

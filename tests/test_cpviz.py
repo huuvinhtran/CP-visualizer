@@ -5,7 +5,7 @@ Test hồi quy cho bộ nhận diện kỹ thuật và tracer.
     python3 tests/test_cpviz.py            # chỉ test nhận diện (nhanh, không cần gdb)
     python3 tests/test_cpviz.py --trace    # thêm test tracer (cần g++ + gdb)
 
-Mỗi khi sửa luật trong detect_techniques.py, chạy lại để chắc không làm hỏng
+Mỗi khi sửa luật trong engine/cpviz_engine/detect_techniques.py, chạy lại để chắc không làm hỏng
 các bài đã nhận diện đúng. Thêm bài mới: bỏ file .cpp vào samples/ và thêm
 một dòng vào EXPECTED.
 """
@@ -13,8 +13,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, ".claude", "skills", "cp-visualizer", "scripts"))
-from detect_techniques import detect  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "engine"))
+from cpviz_engine.detect_techniques import detect  # noqa: E402
 
 # file -> (kỹ thuật chính bắt buộc phải có, kỹ thuật không được xuất hiện)
 EXPECTED = {
@@ -59,7 +59,7 @@ def test_detection():
 
 
 def test_trace():
-    from trace_cpp import trace
+    from cpviz_engine.trace_cpp import trace_file as trace
     cases = [
         ("segment_tree.cpp", "segment_tree.in", "6\n14\n", lambda t: t["steps"][-1]["globals"]["tree"]["value"][1] == 14),
         ("dijkstra.cpp", "dijkstra.in", "0 3 1 4 \n", None),

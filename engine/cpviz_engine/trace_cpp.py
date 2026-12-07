@@ -46,7 +46,16 @@ def compile_source(src, workdir, std="c++17"):
     return binary, preamble, r
 
 
-def trace(src, input_text="", max_steps=3000, max_elems=64, timeout=60, std="c++17"):
+def trace_code(code, input_text="", **kw):
+    """Trace mã nguồn dạng chuỗi (API dùng cho backend): ghi ra file tạm rồi gọi trace_file."""
+    workdir = tempfile.mkdtemp(prefix="cpviz_src_")
+    src = os.path.join(workdir, "main.cpp")
+    with open(src, "w") as f:
+        f.write(code)
+    return trace_file(src, input_text, **kw)
+
+
+def trace_file(src, input_text="", max_steps=3000, max_elems=64, timeout=60, std="c++17"):
     src = os.path.realpath(src)
     with open(src) as f:
         code = f.read()
@@ -95,7 +104,7 @@ def main():
     ap.add_argument("--std", default="c++17")
     args = ap.parse_args()
     input_text = open(args.input).read() if args.input else ""
-    result = trace(args.source, input_text, args.max_steps, args.max_elems, std=args.std)
+    result = trace_file(args.source, input_text, args.max_steps, args.max_elems, std=args.std)
     with open(args.out, "w") as f:
         json.dump(result, f, ensure_ascii=False)
     print(f"status={result['status']} steps={len(result['steps'])} -> {args.out}")

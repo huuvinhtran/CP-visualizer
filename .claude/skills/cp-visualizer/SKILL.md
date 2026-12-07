@@ -35,7 +35,7 @@ và giải thích.
 
 4. **Nhận diện riêng** (khi không trace được, hoặc muốn xem chi tiết):
    ```bash
-   python3 scripts/detect_techniques.py solution.cpp --pretty
+   python3 scripts/cpviz.py solution.cpp --detect-only
    ```
 
 5. **Giao kết quả.** Đưa `viewer.html` cho người dùng (publish thành artifact nếu có công cụ
@@ -74,7 +74,8 @@ Khi đưa lên server: chạy trong sandbox như isolate/Judge0, giới hạn CP
 
 ## Mở rộng
 
-- Thêm luật nhận diện: sửa `RULES` trong `scripts/detect_techniques.py` (id, tên, nhóm, mức,
+- Thêm luật nhận diện: sửa `RULES` trong `engine/cpviz_engine/detect_techniques.py` của repo
+  (trong gói .skill: `scripts/cpviz_engine/detect_techniques.py`) (id, tên, nhóm, mức,
   ngưỡng, các regex có trọng số), thêm độ phức tạp vào `KNOWN_COMPLEXITY`, rồi chạy
   `python3 tests/test_cpviz.py` ở gốc repo (nếu có) để chắc không hỏng luật cũ.
 - Thêm hình vẽ ngữ nghĩa: `semantic_hints()` trong `scripts/build_viewer.py` tìm tên mảng,

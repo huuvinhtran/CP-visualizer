@@ -12,7 +12,8 @@ import sys
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from detect_techniques import detect, strip_comments, expand_macros  # noqa: E402
+import _engine  # noqa: E402,F401  (thêm engine/ vào sys.path)
+from cpviz_engine.detect_techniques import detect, strip_comments, expand_macros  # noqa: E402
 
 
 def semantic_hints(code, detection):

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/huuvinhtran/CP-visualizer/engine/cpviz_engine/schema/trace-v1.schema.json",
+  "title": "CP Visualizer trace, phiên bản 1",
+  "description": "Kết quả của engine/cpviz_engine/trace_cpp.py. trace.json do code chạy trong sandbox sinh ra nên là dữ liệu KHÔNG tin cậy: kiểm tra bằng schema này (cpviz_engine.schema.validate_trace) trước khi lưu hoặc gửi cho frontend. Giới hạn kích thước ở đây khớp với giới hạn mặc định của tracer và phạm vi MVP (docs/mvp-scope.md).",
+  "type": "object",
+  "required": ["version", "status", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": 1},
+    "source_path": {"type": "string", "maxLength": 255},
+    "code": {"type": "string", "maxLength": 65536},
+    "input": {"type": "string", "maxLength": 65536},
+    "status": {
+      "enum": ["finished", "step_limit", "timeout", "runtime_error", "compile_error", "tracer_error"]
+    },
+    "error": {"type": ["string", "null"], "maxLength": 4096},
+    "exit_code": {"type": ["integer", "null"]},
+    "stopped_line": {"type": ["integer", "null"], "minimum": 1},
+    "stdout": {"type": "string", "maxLength": 65536},
+    "stdout_truncated": {"type": "boolean"},
+    "notes": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 500}},
+    "line_counts": {
+      "type": "object",
+      "maxProperties": 5000,
+      "propertyNames": {"pattern": "^[1-9][0-9]{0,5}$"},
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    },
+    "elapsed_s": {"type": "number", "minimum": 0},
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_steps": {"type": "integer", "minimum": 0},
+        "time_limit_s": {"type": "number", "minimum": 0},
+        "max_elems": {"type": "integer", "minimum": 0},
+        "max_value_chars": {"type": "integer", "minimum": 0}
+      }
+    },
+    "steps": {"type": "array", "maxItems": 3001, "items": {"$ref": "#/$defs/step"}}
+  },
+  "$defs": {
+    "name": {"type": "string", "maxLength": 201},
+    "step": {
+      "type": "object",
+      "required": ["step", "line", "func", "depth", "stack", "globals", "changed", "stdout_len"],
+      "additionalProperties": false,
+      "properties": {
+        "step": {"type": "integer", "minimum": 0},
+        "line": {"type": "integer", "minimum": 1},
+        "func": {"$ref": "#/$defs/name"},
+        "depth": {"type": "integer", "minimum": 0},
+        "stack": {"type": "array", "maxItems": 40, "items": {"$ref": "#/$defs/frame"}},
+        "stack_truncated": {"type": "boolean"},
+        "globals": {"$ref": "#/$defs/variables"},
+        "changed": {"type": "array", "maxItems": 2000, "items": {"type": "string", "maxLength": 512}},
+        "stdout_len": {"type": "integer", "minimum": 0},
+        "error": {"type": "string", "maxLength": 1024}
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["func", "line", "locals"],
+      "additionalProperties": false,
+      "properties": {
+        "func": {"$ref": "#/$defs/name"},
+        "line": {"type": ["integer", "null"]},
+        "locals": {"$ref": "#/$defs/variables"},
+        "locals_elided": {"type": "boolean"}
+      }
+    },
+    "variables": {
+      "type": "object",
+      "maxProperties": 500,
+      "propertyNames": {"maxLength": 201},
+      "additionalProperties": {"$ref": "#/$defs/variable"}
+    },
+    "variable": {
+      "type": "object",
+      "required": ["type", "value", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"$ref": "#/$defs/name"},
+        "value": {"$ref": "#/$defs/value"},
+        "kind": {
+          "enum": ["scalar", "string", "array", "vector", "deque", "set", "list", "queue", "stack",
+                   "priority_queue", "bitset", "map", "struct", "pointer", "opaque", "other",
+                   "uninitialized", "error"]
+        },
+        "size": {"type": "integer", "minimum": 0},
+        "used": {"type": "integer", "minimum": 0},
+        "truncated": {"type": "boolean"},
+        "summary": {"$ref": "#/$defs/name"},
+        "arg": {"type": "boolean"},
+        "error": {"type": "string", "maxLength": 201}
+      }
+    },
+    "value": {
+      "description": "Giá trị JSON có giới hạn: số, bool, chuỗi ngắn, null, list (mảng/container, cặp [key, value] của map) hoặc object (struct). Độ sâu lồng do tracer giới hạn (max_value_depth = 3).",
+      "anyOf": [
+        {"type": ["null", "boolean", "number"]},
+        {"type": "string", "maxLength": 201},
+        {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/value"}},
+        {
+          "type": "object",
+          "maxProperties": 200,
+          "propertyNames": {"maxLength": 201},
+          "additionalProperties": {"$ref": "#/$defs/value"}
+        }
+      ]
+    }
+  }
+}

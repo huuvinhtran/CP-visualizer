@@ -12,10 +12,10 @@ sandbox/
     job.py          run_trace_job(code, stdin): biên dịch + trace trong jail
     limits.py       giới hạn mặc định (TRACE_LIMITS, RUN_LIMITS)
     __main__.py     CLI: check / trace
-  smoke_engine/     engine tối giản để test, sẽ thay bằng trace_cpp.py thật
+  smoke_engine/     engine tối giản, chỉ dùng trong vài bài test sandbox
   tests/
     hostile/        13 chương trình phá hoại + 1 bài hợp lệ (đệ quy sâu)
-    test_sandbox.py 20 bài test
+    test_sandbox.py 26 bài test (6 bài chạy engine thật trong jail)
 ../worker/Dockerfile  image worker (Ubuntu 24.04 + g++ + gdb + libseccomp2)
 ```
 
@@ -25,7 +25,7 @@ Cần Linux, quyền root, `g++`, `gdb`, `python3` ≥ 3.12, `libseccomp2`.
 
 ```bash
 cd sandbox
-sudo python3 -m pytest tests -v                 # 20 bài test, khoảng 50 giây
+sudo python3 -m pytest tests -v                 # 26 bài test, khoảng 40–60 giây
 sudo python3 -m cpviz_sandbox check             # tự kiểm tra nhanh
 sudo python3 -m cpviz_sandbox trace /đường/dẫn/main.cpp --input /đường/dẫn/input.txt
 ```
@@ -77,27 +77,27 @@ Schema (bước 2), và frontend chỉ được hiển thị bằng `textContent
 | **Bài hợp lệ:** đệ quy 1 triệu tầng | `ok` | 0,10 s |
 | **Bài hợp lệ:** trace gdb có `std::vector` | `ok`, pretty-printer STL đọc được | 1,0–1,4 s, 185–220 MB |
 
-## Ghép engine thật (bước 2)
+## Engine thật (bước 2, đã ghép)
 
-Engine tối giản trong `smoke_engine/` chỉ để chứng minh gdb chạy được trong jail. Khi có bộ
-khởi đầu:
+`run_trace_job` mặc định dùng engine thật `engine/cpviz_engine` (trong ảnh Docker:
+`/opt/cpviz/engine`, đặt qua `CPVIZ_ENGINE_DIR`); `smoke_engine/` chỉ còn cho các bài test
+sandbox cũ. Engine được gắn chỉ đọc ở `/engine`, chạy
+`python3 /engine/trace_cpp.py /box/main.cpp --input /box/input.txt --out /box/trace.json`
+và ghi thêm `/box/program_stdout.txt`.
 
-1. Chép `trace_cpp.py`, `gdb_tracer.py` (và các file chúng import) vào `engine/`.
-2. Gọi `run_trace_job(code, stdin, engine_dir="engine", entry="trace_cpp.py")`. Engine
-   cần nhận đúng `main.cpp --input input.txt --out trace.json` và ghi file vào `/box`.
-3. Bỏ comment hai dòng `engine` trong `../worker/Dockerfile`.
-4. Tracer phải tự xử lý trường hợp một lệnh `step`/`next` của gdb **không bao giờ trả
-   về** (vòng lặp vô hạn, kể cả viết trên nhiều dòng như `while (true) { x++; }`). Nếu
-   không, sandbox chỉ có thể giết cả tiến trình khi hết giờ, và người dùng chỉ thấy
-   `timeout` mà không có bước nào. Cách làm: ghi trace dần ra file thay vì ghi một lần
-   ở cuối, và có một luồng canh giờ gửi `SIGINT` cho chương trình đang chạy sau vài giây
-   để gdb dừng lại. Khi đó người dùng nhận được trace một phần kèm thông báo "vòng lặp
-   không dừng".
+- Ngay sau khi ra khỏi jail, `trace.json` được kiểm tra bằng `validate_trace` của engine
+  (nạp `schema.py` theo đường dẫn). Không hợp lệ thì `status = "invalid_trace"` và không
+  trả trace. API vẫn phải kiểm tra lại ở phía nó.
+- Input tối đa 64 KiB (phạm vi MVP), code tối đa 64 KiB.
+- Vòng lặp vô hạn: tracer tự dừng sau 10 giây (luồng canh giờ gửi SIGINT, xem
+  `engine/README.md`) và trả trace một phần kèm `stopped_line`, trước giới hạn 30 giây của
+  jail. Đã kiểm chứng bằng `test_engine_infinite_loop_gives_partial_trace`.
 
 ## Hạn chế đã biết và việc tiếp theo
 
 - **Docker:** đã chạy thử ngày 07/12/2026 trên máy cgroup v1: trong container
-  `--privileged --cgroupns=private`, `check` qua (1,1 s, 213 MB) và 20/20 bài test qua.
+  `--privileged --cgroupns=private`, `check` qua (1,1 s, 213 MB) và 20/20 bài test qua;
+  ngày 08/12/2026 với engine thật: `check` qua và 26/26 bài test qua.
   CI job `docker` dựng đúng `worker/Dockerfile` (`--target worker` và `--target test`) và
   chạy lại trên runner cgroup v2, nơi `bootstrap_cgroup_v2()` được kiểm chứng lần đầu.
   Lưu ý: jail gắn `/etc/alternatives` của container vào trong, vì `g++` và `python3` của

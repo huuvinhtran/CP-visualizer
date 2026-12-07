@@ -122,7 +122,7 @@ def trace_file(src, input_text="", max_steps=3000, max_elems=64, timeout=None, s
 
     env = dict(os.environ, CPVIZ_CONFIG=cfg_path)
     cmd = ["gdb", "-q", "-batch", "-nx", "-x", os.path.join(HERE, "gdb_tracer.py"), binary]
-    hard = timeout if timeout is not None else time_limit_s + 20
+    hard = timeout if timeout is not None else time_limit_s + 12  # < 30 s của sandbox
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=hard, env=env)
         gdb_log = (r.stderr or r.stdout)[-4000:]

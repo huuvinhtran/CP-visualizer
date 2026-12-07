@@ -7,13 +7,18 @@ và input, app chạy thật từng bước, vẽ cấu trúc dữ liệu theo �
 ## Cấu trúc repo
 
 ```
-sandbox/      chạy code người dùng an toàn: jail (namespace, cgroup, seccomp) + gdb trace
+engine/       lõi: trace C++ bằng gdb, nhận diện 91 kỹ thuật CP, schema trace.json v1
+sandbox/      chạy code người dùng an toàn: jail (namespace, cgroup, seccomp) + engine
 worker/       Dockerfile của worker
-docs/         lộ trình và thiết kế
-.github/      CI: test sandbox trên GitHub Actions
+.claude/      skill, subagent, lệnh cho Claude Code; viewer HTML prototype
+samples/      code CP mẫu; tests/ test hồi quy bộ khởi đầu
+tools/        đóng gói skill
+docs/         lộ trình, nghiên cứu và thiết kế
+.github/      CI: engine, sandbox (cả trong Docker)
 ```
 
 Lộ trình 8 bước và trạng thái từng bước: [`docs/roadmap.md`](docs/roadmap.md).
+Engine và định dạng trace: [`engine/README.md`](engine/README.md).
 Thiết kế và kết quả test sandbox: [`sandbox/README.md`](sandbox/README.md).
 
 ## Chạy thử nhanh
@@ -21,8 +26,9 @@ Thiết kế và kết quả test sandbox: [`sandbox/README.md`](sandbox/README.
 Cần Linux, quyền root, `g++`, `gdb`, `python3` ≥ 3.12, `libseccomp2`.
 
 ```bash
+python3 -m pytest engine/tests -v        # engine: 36 bài (cần g++, gdb, jsonschema)
 cd sandbox
-sudo python3 -m pytest tests -v          # 20 bài test
+sudo python3 -m pytest tests -v          # sandbox: 26 bài, gồm engine thật trong jail
 sudo python3 -m cpviz_sandbox check      # trace một bài mẫu trong sandbox
 ```
 

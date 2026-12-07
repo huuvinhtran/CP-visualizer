@@ -185,6 +185,15 @@ if (T.status !== 'finished' && T.error) {
   const b = document.createElement('div'); b.className = 'banner err'; b.textContent = T.error;
   codeEl.parentNode.insertBefore(b, codeEl);
 }
+(T.notes || []).forEach(n => {
+  const b = document.createElement('div'); b.className = 'banner'; b.textContent = n;
+  codeEl.parentNode.insertBefore(b, codeEl);
+});
+if (T.exit_code) {
+  const b = document.createElement('div'); b.className = 'banner err';
+  b.textContent = `Chương trình kết thúc với mã ${T.exit_code} (khác 0): trên online judge sẽ bị tính là lỗi khi chạy.`;
+  codeEl.parentNode.insertBefore(b, codeEl);
+}
 
 // --- hiển thị giá trị
 function prevValue(path) {

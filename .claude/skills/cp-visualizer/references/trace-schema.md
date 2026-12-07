@@ -64,7 +64,7 @@ khi chương trình đổi frame, đổi dòng, hoặc nhảy lùi trong cùng m
 
 | `kind` | `value` |
 |---|---|
-| `scalar` | số / bool; `char` in được → chuỗi 1 ký tự |
+| `scalar` | số / bool; `char` in được → chuỗi 1 ký tự; số nguyên ngoài ±(2^53 − 1) → chuỗi thập phân (xem dưới) |
 | `string` | chuỗi (cắt ở 200 ký tự, thêm `…`) |
 | `array` | list (mảng C); mảng toàn cục cắt đuôi toàn 0. Mảng lớn: chỉ đọc 4096 phần tử đầu; `used` chỉ có khi đã đọc hết mảng |
 | `vector`, `deque`, `set`, `list`, `queue`, `stack`, `priority_queue`, `bitset` | list theo thứ tự pretty-printer của libstdc++ (priority_queue: thứ tự heap nội bộ) |
@@ -73,6 +73,11 @@ khi chương trình đổi frame, đổi dòng, hoặc nhảy lùi trong cùng m
 | `pointer` | chuỗi hex hoặc `null` |
 | `uninitialized` / `error` | `"?"`: chưa khởi tạo hoặc không đọc được |
 | `opaque` / `other` | chuỗi mô tả |
+
+**Số nguyên lớn:** JavaScript (`JSON.parse` ở trình duyệt) làm tròn số nguyên vượt
+2^53 − 1, nên mọi số nguyên ngoài ±(2^53 − 1) (long long cỡ 10^18, hash, `unsigned long long`)
+được ghi dạng chuỗi thập phân, ví dụ `"1000000000000000007"`, ở biến đơn lẫn trong mảng/vector.
+Frontend hiển thị chuỗi đó nguyên văn; muốn tính toán thì dùng `BigInt`.
 
 Giới hạn mặc định: 3000 bước, 10 giây chạy, 64 phần tử mỗi mảng/container cấp ngoài,
 16 phần tử cấp lồng, độ sâu lồng 3, 40 frame (biến cục bộ của 8 frame trong cùng + frame

@@ -126,3 +126,15 @@ def test_prepare_keeps_line_numbers():
     assert out.count("\n") == code.count("\n")
     assert "std::freopen" not in out and out.startswith("// cpviz")
     assert len(notes) == 2
+
+
+def test_large_integers_are_strings():
+    # JSON.parse ở trình duyệt làm tròn số > 2^53 - 1: các số này phải ghi dạng chuỗi
+    t, _ = run_case("big_ints.cpp")
+    assert t["status"] == "finished" and t["stdout"] == "7 5 7 42 1\n"
+    loc = t["steps"][-1]["stack"][-1]["locals"]
+    assert loc["x"]["value"] == "1000000000000000007"
+    assert loc["h"]["value"] == "18446744073709551615"
+    assert loc["v"]["value"] == ["9007199254740993", 7]
+    assert loc["small"]["value"] == 5
+    assert t["steps"][-1]["globals"]["big"]["value"] == ["1000000000000000001", "-9007199254740993", 42]

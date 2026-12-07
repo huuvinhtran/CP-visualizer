@@ -50,6 +50,9 @@ ghi `trace.json` và `program_stdout.txt`.
   trong cùng, mảng lớn chỉ đọc 4096 phần tử đầu, `std::vector<số>` đọc thẳng bộ nhớ.
 - **Code kiểu CP:** `#pragma GCC optimize/target` bị tắt; `freopen("BAI.INP", ...)` giữ
   stdin/stdout của visualizer (bài kiểu Themis/VNOI). Code người dùng thấy vẫn là bản gốc.
+- **Số nguyên ngoài ±(2^53 − 1) ghi dạng chuỗi**: `JSON.parse` ở trình duyệt làm tròn chúng
+  (long long 10^18, hash). Đây là ngữ nghĩa của định dạng v1, phải đúng trước khi có link chia
+  sẻ đầu tiên.
 - **Kiểm tra trace bằng bộ viết tay**, đối chiếu với JSON Schema trong test: `jsonschema`
   mất 17 s cho trace 12 MB, bộ viết tay 0,3 s.
 
@@ -74,6 +77,6 @@ ghi `trace.json` và `program_stdout.txt`.
 ## Test
 
 ```bash
-python3 -m pytest engine/tests -v      # 36 bài: ca khó + đối chiếu schema (cần g++, gdb, jsonschema)
+python3 -m pytest engine/tests -v      # 37 bài: ca khó + đối chiếu schema (cần g++, gdb, jsonschema)
 python3 tests/test_cpviz.py --trace    # test hồi quy của bộ khởi đầu
 ```

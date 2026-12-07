@@ -56,6 +56,21 @@ _STRUCT_FMT = {(1, True): "b", (1, False): "B", (2, True): "h", (2, False): "H",
                (4, True): "i", (4, False): "I", (8, True): "q", (8, False): "Q"}
 
 
+# JavaScript (JSON.parse ở trình duyệt) làm tròn số nguyên vượt 2^53 - 1: long long kiểu
+# 10^18, giá trị hash, mod 2^64... sẽ hiện sai. Ghi các số đó dạng chuỗi thập phân.
+MAX_SAFE_INT = 2 ** 53 - 1
+
+
+def safe_int(x):
+    return x if -MAX_SAFE_INT <= x <= MAX_SAFE_INT else str(x)
+
+
+def safe_ints(items, elem_size):
+    if elem_size < 8:
+        return items  # int 32-bit trở xuống luôn an toàn
+    return [safe_int(x) if type(x) is int else x for x in items]
+
+
 def clip(s):
     s = str(s)
     return s if len(s) <= MAX_CHARS else s[:MAX_CHARS] + "…"
@@ -95,7 +110,7 @@ def scalar(val):
         return chr(c) if 32 <= c < 127 else c
     if code == gdb.TYPE_CODE_ENUM:
         return clip(val)
-    return int(val)
+    return safe_int(int(val))
 
 
 def fast_scalar_array(val, elem_t, n, cap, zero_trim):
@@ -133,6 +148,8 @@ def fast_scalar_array(val, elem_t, n, cap, zero_trim):
         items = [bool(x) for x in items]
     elif code == gdb.TYPE_CODE_FLT:
         items = [x if x == x and abs(x) != float("inf") else str(x) for x in items]
+    else:
+        items = safe_ints(items, size)
     meta = {"kind": "array", "size": n}
     if zero_trim and scan == n:
         meta["used"] = used
@@ -188,7 +205,7 @@ def _convert(items, elem_t):
         return [x if x == x and abs(x) != float("inf") else str(x) for x in items]
     if elem_t.code == gdb.TYPE_CODE_CHAR or (elem_t.sizeof == 1 and "char" in str(elem_t)):
         return [chr(c & 0xFF) if 32 <= (c & 0xFF) < 127 else c for c in items]
-    return items
+    return safe_ints(items, elem_t.sizeof)
 
 
 def _read_vector_at(inf, info, header, off, cap):

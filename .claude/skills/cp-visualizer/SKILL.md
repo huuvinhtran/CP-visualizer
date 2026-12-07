@@ -29,7 +29,9 @@ và giải thích.
    ```
    - `status=finished`: tốt.
    - `step_limit`: test quá lớn → giảm input hoặc `--max-steps 6000`.
-   - `runtime_error`: báo dòng lỗi (có trong `error` và bước cuối của trace).
+   - `runtime_error`: báo dòng lỗi (có trong `error`, `stopped_line` và bước cuối của trace).
+   - `timeout`: chạy quá giới hạn thời gian (mặc định 10 s): vẫn có trace một phần;
+     `stopped_line` thường là vòng lặp không dừng, `line_counts` cho biết dòng chạy nhiều nhất.
    - `compile_error`: đưa lỗi biên dịch cho người dùng, gợi ý sửa.
    Mỗi lần chạy mất khoảng 1–3 giây với test nhỏ.
 
@@ -55,12 +57,15 @@ và giải thích.
 
 Cấu trúc JSON xem `references/trace-schema.md`. Nhanh:
 `steps[i] = {step, line, func, depth, stack[{func, line, locals}], globals, changed, stdout_len}`.
-Mảng toàn cục được cắt tới phần tử khác 0 cuối cùng (`used`), tối đa 64 phần tử mỗi mảng.
+Mảng toàn cục được cắt đuôi toàn 0, tối đa 64 phần tử mỗi mảng. `notes` cho biết engine đã
+chỉnh gì trong code (tắt `#pragma GCC optimize`, bỏ qua `freopen`); `exit_code` khác 0 nghĩa
+là judge sẽ tính lỗi khi chạy.
 
 ## Giới hạn hiện tại (nói thật với người dùng khi gặp)
 
 - Chỉ C++ một file, chạy với g++ `-std=c++17 -O0`.
-- Một dòng chứa nhiều câu lệnh được tính là một bước (giống Python Tutor).
+- Một dòng chứa nhiều câu lệnh được tính là một bước; vòng lặp viết trên một dòng chạy
+  tốc độ thật và thường chỉ là một bước.
 - Biến chưa khởi tạo hiển thị giá trị rác trong bộ nhớ.
 - Container rất lớn chỉ hiện 64 phần tử đầu.
 - Nhận diện là heuristic (regex có trọng số): có thể sót kỹ thuật lạ hoặc viết kiểu khác thường.

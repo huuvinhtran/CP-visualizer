@@ -558,6 +558,7 @@ SIGNAL_TEXT = {
     "SIGILL": "lệnh máy không hợp lệ",
     "SIGKILL": "bị dừng do vượt giới hạn tài nguyên",
     "SIGXCPU": "vượt giới hạn thời gian CPU",
+    "SIGXFSZ": "in ra hoặc ghi file quá nhiều (vượt giới hạn output)",
 }
 # Chương trình bị giết bằng tín hiệu không bắt được (SIGKILL), gdb không dừng lại mà chỉ
 # báo "đã thoát" không có mã thoát. Trong sandbox, đó thường là OOM killer của cgroup.

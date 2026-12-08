@@ -27,7 +27,10 @@ class Limits:
 
 
 # Biên dịch + chạy tracer gdb trên một bài CP cỡ nhỏ.
-TRACE_LIMITS = Limits()
+# fsize 20 MiB: lớn hơn trace (tracer dừng ở ~12 MiB) và file tạm của g++ (vài MB), nhưng
+# nhỏ hơn /tmp 64 MB. Nhờ vậy chương trình in vô hạn bị SIGXFSZ ("vượt giới hạn output")
+# trước khi /tmp đầy; nếu /tmp đầy trước, tracer không ghi được trace và báo lỗi hệ thống.
+TRACE_LIMITS = Limits(fsize_bytes=20 * MiB)
 
 # Chạy thẳng một binary (dùng trong test phá hoại, không có gdb).
 RUN_LIMITS = Limits(wall_s=5.0, cpu_s=3, mem_bytes=256 * MiB, as_bytes=512 * MiB,

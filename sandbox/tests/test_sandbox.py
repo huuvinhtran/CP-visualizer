@@ -369,6 +369,19 @@ def test_memory_limit_reported_with_partial_trace():
     assert ok["status"] == "ok" and ok["trace"]["status"] == "finished", ok["status"]
 
 
+def test_endless_output_is_output_limit_not_tracer_error():
+    # Từng làm đầy /tmp (64 MB) trước khi chạm RLIMIT_FSIZE (64 MiB), tracer không ghi được
+    # trace và báo tracer_error ("No space left on device").
+    code = "#include <iostream>\nint main() {\n    while (true)\n        std::cout << 1234567890;\n}\n"
+    r = run_trace_job(code)
+    assert r["status"] == "ok", r["status"]
+    t = r["trace"]
+    assert t["status"] == "runtime_error" and "SIGXFSZ" in t["error"], t["error"]
+    assert t["stopped_line"] == 4 and t["stdout_truncated"] is True
+    assert len(r["program_stdout"]) == 64 * 1024
+    assert r["sandbox"]["wall_s"] < 15
+
+
 # ---------------------------------------------------------- dọn dẹp ----
 
 def test_zz_nothing_left_behind():

@@ -11,7 +11,8 @@ Kiểm tra: `cpviz_engine.schema.validate_trace(trace, code, stdin)`.
   "input": "…stdin đã dùng…",
   "status": "finished | step_limit | timeout | runtime_error | compile_error | tracer_error",
   "error": null,                  // thông báo tiếng Việt (biên dịch / runtime / quá thời gian)
-  "exit_code": 0,                 // mã thoát của main; khác 0 = judge tính là lỗi khi chạy
+  "exit_code": 0,                 // mã thoát của main; khác 0 = judge tính là lỗi khi chạy;
+                                  // null + runtime_error = bị tín hiệu giết (vd. SIGKILL khi tràn bộ nhớ)
   "stopped_line": null,           // timeout / runtime_error: dòng đang chạy khi dừng
   "stdout": "…output…",           // giữ tối đa 64 KiB
   "stdout_truncated": false,

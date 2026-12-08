@@ -108,6 +108,15 @@ def test_killed_by_signal_is_runtime_error():
     assert t["stopped_line"] == 7 and t["stdout"] == ""
 
 
+def test_free_run_is_fast_when_main_starts_in_a_loop():
+    # `break main` rơi vào thân vòng lặp `while (true)`; breakpoint đó từng còn sót sau khi
+    # hết số bước nên 3·10^6 vòng còn lại vẫn dừng từng vòng và chạy quá time limit.
+    t, wall = run_case("loop_at_main_start.cpp", max_steps=100, time_limit_s=8)
+    assert t["status"] == "step_limit", t["status"]
+    assert t["stdout"] == "3000000\n"
+    assert wall < 6
+
+
 def test_nonzero_exit_code():
     t, _ = run_case("exit_code.cpp")
     assert t["status"] == "finished" and t["exit_code"] == 3 and t["stdout"] == "hi\n"

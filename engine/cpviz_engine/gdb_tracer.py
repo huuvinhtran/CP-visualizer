@@ -598,6 +598,10 @@ def main():
     gdb.execute("handle SIGINT stop print nopass", to_string=True)
     gdb.execute("break main", to_string=True)
     gdb.execute(f"run < {CFG['input_file']} > {STDOUT_FILE}", to_string=True)
+    # Xoá ngay breakpoint `main`: nó có thể nằm trong thân vòng lặp (vd. `while (true)` mà
+    # thân ở dòng sau), và nếu còn thì khi hết số bước chương trình vẫn dừng mỗi vòng thay
+    # vì chạy tốc độ thật, nên in vô hạn không kịp chạm giới hạn output trước time limit.
+    gdb.execute("delete", to_string=True)
 
     progress = open(PROGRESS_FILE, "w") if PROGRESS_FILE else None
     steps, prev_flat = [], {}

@@ -153,7 +153,7 @@ def run_in_jail(argv: list[str], *, files: dict | None = None, stdin: bytes | No
             "argv": list(argv), "env": env or {}, "uid": uid, "root": root,
             "out_dir": out_dir, "files": file_specs, "stdin_name": stdin_name,
             "outputs": wanted, "ro_binds": binds, "limits": limits.to_dict(),
-            "box_mb": limits.box_mb, "tmp_mb": limits.tmp_mb,
+            "box_mb": limits.box_mb, "tmp_mb": limits.tmp_mb, "inodes": limits.inodes,
             "cgroup_name": f"job-{job_id}", "require_cgroup": require_cgroup,
             "seccomp": seccomp,
         }

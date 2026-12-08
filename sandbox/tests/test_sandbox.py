@@ -126,6 +126,17 @@ def test_disk_fill_is_capped(binaries):
     assert int(m.group(2)) <= RUN_LIMITS.box_mb
 
 
+def test_inode_fill_is_capped(binaries):
+    # Không có nr_inodes, hàng triệu file rỗng ăn gần hết RAM của jail (đo: ~1 GB).
+    r = run_bin(binaries, "inode_fill")
+    m = re.search(rb"tmp=(\d+) box=(\d+)", r.stdout)
+    assert m, (r.verdict, r.stdout, r.stderr)
+    assert 0 < int(m.group(1)) <= RUN_LIMITS.inodes and 0 < int(m.group(2)) <= RUN_LIMITS.inodes
+    assert b"No space left" in r.stderr
+    assert r.mem_peak_bytes is None or r.mem_peak_bytes < 64 * 2**20
+    assert r.wall_s < 2
+
+
 def test_compile_bomb_is_stopped():
     r = run_in_jail(["g++", "-c", "bomb.cpp", "-o", "bomb.o"],
                     files={"bomb.cpp": _read("compile_bomb.cpp")},

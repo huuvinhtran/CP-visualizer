@@ -18,6 +18,7 @@ class Limits:
     stack_bytes: int = 256 * MiB  # stack: CP hay đệ quy sâu
     box_mb: int = 128             # tmpfs /box (code, input, binary, trace, stdout)
     tmp_mb: int = 64              # tmpfs /tmp (file tạm của g++)
+    inodes: int = 4096            # số file tối đa trong /box và trong /tmp (mỗi inode tốn RAM kernel)
 
     def to_dict(self):
         return asdict(self)

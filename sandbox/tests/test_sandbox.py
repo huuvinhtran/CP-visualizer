@@ -324,6 +324,31 @@ def test_forged_trace_is_rejected(tmp_path):
     assert r["trace"] is None and "html" in r["trace_error"]
 
 
+# ------------------------------------- tìm ra khi test bước 3 (09/12/2026) ----
+
+def test_windows_line_endings_are_normalized():
+    # Code và input dán từ Windows (CRLF) hay CR đơn lẻ từng bị báo invalid_trace: engine
+    # đọc file ở chế độ text nên trace["code"] khác code đã gửi.
+    code = SUM_CODE.replace("\n", "\r\n")
+    r = run_trace_job(code, "4\r\n1 2 3 4\r\n")
+    assert r["status"] == "ok", r
+    t = r["trace"]
+    assert t["code"] == SUM_CODE and t["input"] == "4\n1 2 3 4\n"
+    assert r["program_stdout"] == "10\n"
+    r = run_trace_job("int main() {\r    return 0;\r}\r")
+    assert r["status"] == "ok", r
+    assert r["trace"]["status"] == "finished"
+
+
+def test_lone_surrogate_is_rejected_not_raised():
+    # JSON cho phép "\ud800"; trước đây run_trace_job ném UnicodeEncodeError (làm sập worker).
+    r = run_trace_job("int main() {} // \ud800\n")
+    assert r["status"] == "rejected" and "Unicode" in r["reason"]
+    r = run_trace_job(SUM_CODE, "\udfff")
+    assert r["status"] == "rejected"
+    assert run_trace_job(b"int main() {}")["status"] == "rejected"
+
+
 # ---------------------------------------------------------- dọn dẹp ----
 
 def test_zz_nothing_left_behind():

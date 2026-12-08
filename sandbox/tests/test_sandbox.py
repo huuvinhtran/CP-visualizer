@@ -395,6 +395,65 @@ def test_endless_output_is_output_limit_not_tracer_error():
 
 # ---------------------------------------------------------- dọn dẹp ----
 
+def _outer_pids():
+    pids = []
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                with open(f"/proc/{d}/cmdline", "rb") as f:
+                    args = f.read().split(b"\0")
+            except OSError:
+                continue
+            # Chỉ khớp `python ... /đường/dẫn/_jail_init.py config.json`, không khớp shell nào
+            # tình cờ có chuỗi này trong dòng lệnh.
+            if (b"python" in os.path.basename(args[0])
+                    and any(a.endswith(b"/_jail_init.py") for a in args[1:5])):
+                pids.append(int(d))
+    return pids
+
+
+def test_cleanup_stale_after_outer_killed(binaries):
+    from cpviz_sandbox import cleanup_stale
+    from cpviz_sandbox.jail import _cgroup_job_dirs
+
+    # Outer bị SIGKILL giữa chừng (vd. OOM killer của máy): jail chết theo PDEATHSIG nhưng
+    # cgroup của job ở lại. cleanup_stale phải dọn được, và không đụng job đang chạy.
+    box = {}
+    th = threading.Thread(target=lambda: box.setdefault("r", run_bin(binaries, "sleep_forever")))
+    th.start()
+    for _ in range(100):
+        if _cgroup_job_dirs() and _outer_pids():
+            break
+        time.sleep(0.05)
+    time.sleep(0.3)
+    for pid in _outer_pids():
+        os.kill(pid, 9)
+    th.join(timeout=30)
+    assert box["r"].infra_error, box["r"]
+    time.sleep(0.5)
+    assert not host_procs_of_uid(), "jail phải chết theo outer"
+    left = _cgroup_job_dirs()
+
+    assert left, "outer bị giết thì cgroup phải còn sót (điều cần dọn)"
+
+    live = {}
+    th = threading.Thread(target=lambda: live.setdefault(
+        "r", run_bin(binaries, "sleep_forever", limits=RUN_LIMITS.with_(wall_s=2.0))))
+    th.start()
+    running = []
+    for _ in range(100):
+        running = [p for p in _cgroup_job_dirs() if p not in left]
+        if running and host_procs_of_uid():
+            break
+        time.sleep(0.05)
+    assert running and host_procs_of_uid(), "job thứ hai phải đang chạy"
+    removed = cleanup_stale(min_age_s=0)  # đang có job chạy song song
+    assert all(os.path.isdir(p) for p in running), "không được xoá cgroup của job đang chạy"
+    th.join()
+    assert live["r"].verdict == "timeout" and not live["r"].infra_error, live["r"].summary()
+    assert removed["cgroups"] == len(left)
+    assert not _cgroup_job_dirs()
+
 def test_zz_nothing_left_behind():
     assert_no_leftovers()
     jobs = os.path.join(tempfile.gettempdir(), "cpviz-jobs")

@@ -349,6 +349,26 @@ def test_lone_surrogate_is_rejected_not_raised():
     assert run_trace_job(b"int main() {}")["status"] == "rejected"
 
 
+MEM_HOG = """#include <vector>
+#include <iostream>
+int main() {
+    std::vector<char> v(3000000000LL, 1);
+    std::cout << (int)v[12345];
+}
+"""
+
+
+def test_memory_limit_reported_with_partial_trace():
+    # Từng bị báo status "ok" + trace "finished" (output rỗng) dù cgroup đã OOM-kill.
+    r = run_trace_job(MEM_HOG)
+    assert r["status"] == "memory_limit", r["status"]
+    assert r["sandbox"]["oom_killed"] is True
+    t = r["trace"]
+    assert t is not None and t["status"] == "runtime_error" and t["stopped_line"] == 4
+    ok = run_trace_job(MEM_HOG.replace("3000000000LL", "300000000"))  # 300 MB: hợp lệ
+    assert ok["status"] == "ok" and ok["trace"]["status"] == "finished", ok["status"]
+
+
 # ---------------------------------------------------------- dọn dẹp ----
 
 def test_zz_nothing_left_behind():

@@ -119,6 +119,10 @@ def run_trace_job(code: str, stdin: str = "", *, engine_dir: str | None = None,
 
     if res.verdict in ("infra_error", "setup_error"):
         status = "sandbox_error"
+    elif res.oom_killed:
+        # OOM killer của cgroup giết chương trình (hoặc gdb/tracer). Tracer chỉ thấy "bị dừng
+        # đột ngột", nên báo rõ ở đây; trace một phần (nếu có) vẫn trả về để xem tới đâu.
+        status = "memory_limit"
     elif trace is not None:
         status = "ok"
     elif trace_error and trace_error.startswith("trace.json không hợp lệ"):

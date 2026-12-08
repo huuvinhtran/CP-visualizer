@@ -559,6 +559,10 @@ SIGNAL_TEXT = {
     "SIGKILL": "bị dừng do vượt giới hạn tài nguyên",
     "SIGXCPU": "vượt giới hạn thời gian CPU",
 }
+# Chương trình bị giết bằng tín hiệu không bắt được (SIGKILL), gdb không dừng lại mà chỉ
+# báo "đã thoát" không có mã thoát. Trong sandbox, đó thường là OOM killer của cgroup.
+KILLED_TEXT = ("Lỗi khi chạy: chương trình bị hệ thống dừng đột ngột (thường do dùng quá "
+               "nhiều bộ nhớ)")
 
 
 def user_pcs(symtab):
@@ -688,6 +692,11 @@ def main():
     done.set()
     if status == "step_limit" and stops.signal == "SIGINT":
         status = "timeout"
+    if status in ("finished", "step_limit") and stops.exited and stops.exit_code is None:
+        # Thoát mà không có mã thoát = bị tín hiệu giết (vd. SIGKILL khi tràn bộ nhớ). Trước
+        # đây trace ghi "finished" nên người dùng thấy "chạy xong" với output rỗng.
+        status, error = "runtime_error", KILLED_TEXT
+        stopped_line = steps[-1]["line"] if steps else None
     out, out_truncated = read_stdout()
     line_counts = {}
     for s in steps:

@@ -115,6 +115,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("cleanup")
     sub.add_parser("engine-version")
     args = ap.parse_args(argv)
+    if args.cmd == "engine-version":   # không cần DB hay bí mật (CI so ảnh API với ảnh worker)
+        from .config import DEFAULT_ENGINE_DIR
+        from .engine_bridge import Engine
+        print(Engine(os.environ.get("CPVIZ_ENGINE_DIR") or DEFAULT_ENGINE_DIR).fingerprint)
+        return 0
     settings = Settings.from_env(background=False)
 
     if args.cmd == "migrate":
@@ -141,9 +146,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"chế độ chỉ xem: {v}" + (" (CPVIZ_READ_ONLY ép bật)" if settings.read_only else ""))
     elif args.cmd == "cleanup":
         print(asyncio.run(_cleanup(settings)))
-    elif args.cmd == "engine-version":
-        from .engine_bridge import Engine
-        print(Engine(settings.engine_dir).fingerprint)
     return 0
 
 

@@ -1,0 +1,92 @@
+name: api
+
+on:
+  push:
+    paths: ["api/**", "engine/cpviz_engine/**", "sandbox/cpviz_sandbox/**", "worker/**", ".github/workflows/api.yml"]
+  pull_request:
+    paths: ["api/**", "engine/cpviz_engine/**", "sandbox/cpviz_sandbox/**", "worker/**", ".github/workflows/api.yml"]
+  workflow_dispatch:
+
+jobs:
+  # Postgres + Valkey thật, cùng phiên bản major với production (nghiên cứu bước 4).
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      valkey:
+        image: valkey/valkey:9.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CPVIZ_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/cpviz_test
+      CPVIZ_TEST_VALKEY_URL: redis://127.0.0.1:6379/15
+      CPVIZ_TEST_REQUIRE_SERVICES: "1"
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Cài g++, gdb, libseccomp2 (cho test end-to-end) và phụ thuộc API
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ gdb libseccomp2
+          python -m pip install -r api/requirements-dev.txt
+
+      - name: Migration lên, kiểm tra khớp models, xuống, lên lại
+        working-directory: api
+        env:
+          CPVIZ_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+          alembic upgrade head
+
+      - name: Test API (Postgres + Valkey thật, worker giả)
+        run: python -m pytest api/tests -v -m "not sandbox"
+
+      # Jail cần root: agent thật + jail thật + g++/gdb thật nói chuyện với API qua HTTP.
+      - name: Test end-to-end agent + sandbox thật
+        run: sudo -E env "PATH=$PATH" python -m pytest api/tests -v -m sandbox
+
+  # Dựng ảnh API và worker; dấu vân tay engine của hai ảnh phải trùng nhau, nếu không
+  # API sẽ trả 409 engine_mismatch cho mọi lần worker hỏi việc.
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Dựng ảnh API và worker
+        run: |
+          docker build -f api/Dockerfile -t cpviz-api .
+          docker build -f worker/Dockerfile --target worker -t cpviz-worker .
+
+      - name: So dấu vân tay engine giữa hai ảnh
+        run: |
+          api=$(docker run --rm cpviz-api python -m cpviz_api engine-version 2>/dev/null)
+          worker=$(docker run --rm --entrypoint python3 cpviz-worker -c \
+            "from cpviz_sandbox.agent import engine_fingerprint; print(engine_fingerprint('/opt/cpviz/engine'))")
+          echo "api=$api worker=$worker"
+          test -n "$api" && test "$api" = "$worker"
+
+      - name: Ảnh API nhập được ứng dụng và chạy nhận diện trong tiến trình con
+        run: |
+          docker run --rm cpviz-api python -c "
+          import asyncio
+          from cpviz_api.engine_bridge import Engine
+          e = Engine('/app/engine/cpviz_engine')
+          st, res = asyncio.run(e.detect(open('/app/engine/cpviz_engine/__init__.py').read()))
+          print(e.fingerprint, st)
+          assert st == 'ok'
+          "

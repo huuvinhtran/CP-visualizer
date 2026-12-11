@@ -14,6 +14,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cpviz_sandbox import agent as agent_mod  # noqa: E402
+from cpviz_sandbox.job import DEFAULT_ENGINE  # noqa: E402
 from cpviz_sandbox.agent import (Agent, AgentConfig, ApiClient, AuthError, LeaseLost,  # noqa: E402
                                  build_envelope)
 
@@ -57,12 +58,16 @@ def make_agent(api, monkeypatch, result=None, calls=None):
 JOB = {"job_id": "abc", "lease_token": "tok", "code": "int main(){}", "stdin": "", "std": "gnu++17"}
 
 
-def test_engine_fingerprint_matches_engine_package():
+def test_engine_fingerprint_of_mounted_engine():
+    fp = agent_mod.engine_fingerprint(DEFAULT_ENGINE)
+    assert len(fp) == 16 and all(c in "0123456789abcdef" for c in fp)
+    # trong repo: trùng với cpviz_engine.version (API tính bằng chính hàm đó)
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    sys.path.insert(0, os.path.join(root, "engine"))
-    from cpviz_engine.version import engine_fingerprint
     eng = os.path.join(root, "engine", "cpviz_engine")
-    assert agent_mod.engine_fingerprint(eng) == engine_fingerprint(eng)
+    if os.path.isfile(os.path.join(eng, "version.py")) and os.path.samefile(eng, DEFAULT_ENGINE):
+        sys.path.insert(0, os.path.join(root, "engine"))
+        from cpviz_engine.version import engine_fingerprint
+        assert fp == engine_fingerprint(eng)
 
 
 def test_process_runs_job_and_submits_envelope(monkeypatch):

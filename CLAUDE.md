@@ -28,6 +28,8 @@ engine/cpviz_engine/              # lõi (chỉ thư viện chuẩn Python), bư
   gdb_tracer.py                   #   chạy trong gdb: ghi trạng thái từng bước
   detect_techniques.py            #   91 luật nhận diện kỹ thuật + độ phức tạp
 sandbox/                          # jail chạy code người dùng (namespace, cgroup, seccomp), bước 3
+  cpviz_sandbox/agent.py          #   worker agent: nhận việc từ API qua HTTPS (bước 4)
+api/                              # API + hàng đợi (FastAPI, Postgres, Valkey), bước 4: api/README.md
 worker/Dockerfile                 # ảnh worker: g++ + gdb + sandbox + engine
 .claude/skills/cp-visualizer/     # skill cho Claude (dùng engine/), viewer HTML prototype
   scripts/build_viewer.py         #   trace + detection -> HTML tự chứa
@@ -67,6 +69,10 @@ Yêu cầu: Python 3.10+, g++, gdb có Python (Ubuntu: `apt install g++ gdb`). K
 - Không thêm dependency ngoài thư viện chuẩn Python cho phần lõi (tracer, detector).
 - Code người dùng **luôn chạy trong sandbox** khi lên server (isolate / Judge0 / container
   dùng một lần, giới hạn CPU, RAM, thời gian, không mạng).
+- Worker không bao giờ chạm Postgres/Valkey và không giữ bí mật nào ngoài token worker; mọi
+  thứ worker gửi về là dữ liệu không tin cậy, API kiểm tra lại (api/README.md).
+- detect() chạy trên máy API với code không tin cậy: luật mới phải giữ chi phí gần tuyến tính
+  (`engine/tests/test_detect_hardening.py`).
 
 ## Lộ trình
 

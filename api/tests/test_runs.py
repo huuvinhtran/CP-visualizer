@@ -306,3 +306,11 @@ async def test_health_and_config(harness: Harness):
     c = (await harness.client.get("/api/v1/config")).json()
     assert c["max_code_bytes"] == 65536 and c["std_options"] == ["gnu++17", "gnu++20"]
     assert c["engine_version"] == harness.ctx.engine.fingerprint and c["turnstile_site_key"] is None
+
+
+async def test_sse_connection_cap_is_503_before_streaming(harness: Harness):
+    rid = (await post_run(harness.client)).json()["id"]
+    harness.ctx.sse_connections = harness.ctx.settings.sse_max_connections
+    r = await harness.client.get(f"/api/v1/runs/{rid}/events")
+    assert r.status_code == 503 and r.json()["error"]["code"] == "too_many_streams"
+    harness.ctx.sse_connections = 0

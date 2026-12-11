@@ -38,6 +38,19 @@ SANDBOX_KEYS = {"verdict", "exit_code", "wall_s", "cpu_s", "mem_peak_mb", "oom_k
                 "stdout_truncated", "setup_error", "infra_error"}
 
 
+def jsonb_safe(obj):
+    """Postgres không lưu được ký tự NUL trong text/JSONB (một chương trình hợp lệ vẫn có thể in
+    byte 0 ra stdout). Thay NUL bằng U+FFFD trong mọi chuỗi (cả khoá) trước khi lưu vào cột
+    text/JSONB. Trace đầy đủ lưu dạng gzip nên giữ nguyên byte 0."""
+    if isinstance(obj, str):
+        return obj.replace("\x00", "\ufffd") if "\x00" in obj else obj
+    if isinstance(obj, list):
+        return [jsonb_safe(x) for x in obj]
+    if isinstance(obj, dict):
+        return {jsonb_safe(k): jsonb_safe(v) for k, v in obj.items()}
+    return obj
+
+
 class ResultRejected(Exception):
     """Kết quả hỏng/giả: lượt chạy kết thúc với invalid_trace, worker bị ghi một lỗi."""
 
@@ -136,7 +149,7 @@ def parse_envelope(raw: bytes) -> ParsedResult:
         trace_error=_str_or_none(env, "trace_error", 500),
         program_stdout=_str_or_none(env, "program_stdout", 64 * 1024) or "",
         engine_stderr=_str_or_none(env, "engine_stderr", 4000) or "",
-        sandbox=sandbox, toolchain=_str_or_none(env, "toolchain", 200),
+        sandbox=sandbox, toolchain=jsonb_safe(_str_or_none(env, "toolchain", 200)),
     )
 
 
@@ -194,9 +207,9 @@ def evaluate(parsed: ParsedResult, *, code: str, stdin: str, validate) -> Outcom
     status = parsed.status
     if status == "invalid_trace":
         # worker tự phát hiện trace hỏng: không phải lỗi của worker
-        return Outcome("invalid_trace", None, meta, False, None)
+        return Outcome("invalid_trace", None, jsonb_safe(meta), False, None)
     cacheable = (status == "ok" and tstatus in CACHEABLE_TRACE_STATUSES) or status == "memory_limit"
-    return Outcome(status, tstatus, meta, cacheable, parsed.trace_json, retry=status in RETRYABLE)
+    return Outcome(status, tstatus, jsonb_safe(meta), cacheable, parsed.trace_json, retry=status in RETRYABLE)
 
 
 def gzip_trace(trace_json: bytes) -> tuple[str, bytes]:

@@ -45,6 +45,8 @@ def validate_input(ctx: AppContext, code: str, stdin: str, std: str | None) -> t
         raise ApiError(422, "invalid_unicode", "Code hoặc input chứa ký tự Unicode không hợp lệ")
     if "\x00" in code:
         raise ApiError(422, "invalid_code", "Code chứa ký tự NUL")
+    if "\x00" in stdin:  # Postgres không lưu được NUL trong text
+        raise ApiError(422, "invalid_stdin", "Input chứa ký tự NUL (byte 0)")
     if n_code > s.max_code_bytes:
         raise ApiError(413, "code_too_large", f"Code quá {s.max_code_bytes // 1024} KiB",
                        limit=s.max_code_bytes, size=n_code)

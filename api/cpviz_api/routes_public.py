@@ -21,7 +21,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import insert, select, text
 from sqlalchemy.exc import IntegrityError
 
@@ -56,6 +56,13 @@ class FeedbackCreate(BaseModel):
     step: int | None = Field(default=None, ge=0, le=1_000_000)
     explanation_id: int | None = Field(default=None, ge=1)
     comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _no_nul(self) -> "FeedbackCreate":
+        for v in (self.run_id, self.share_slug, self.technique_id, self.comment):
+            if v and "\x00" in v:
+                raise ValueError("không được chứa ký tự NUL")
+        return self
 
 
 def _no_store(response: Response) -> None:
@@ -131,15 +138,12 @@ async def get_run(run_id: str, response: Response, ctx: Ctx):
 
 
 class _SseSlot:
-    """Giới hạn tổng số kết nối SSE của tiến trình (mỗi kết nối giữ một task)."""
+    """Đếm kết nối SSE đang mở của tiến trình (mỗi kết nối giữ một task)."""
 
     def __init__(self, ctx: AppContext) -> None:
         self.ctx = ctx
 
     def __enter__(self):
-        if self.ctx.sse_connections >= self.ctx.settings.sse_max_connections:
-            raise ApiError(503, "too_many_streams", "Máy chủ đang bận, hãy hỏi lại trạng thái sau",
-                           headers={"Retry-After": "5"})
         self.ctx.sse_connections += 1
         return self
 
@@ -148,6 +152,10 @@ class _SseSlot:
 
 
 async def _sse_run(run_id: str, ctx: Ctx):
+    """Chạy TRƯỚC khi stream bắt đầu, nên 404/503 trả về như response thường."""
+    if ctx.sse_connections >= ctx.settings.sse_max_connections:
+        raise ApiError(503, "too_many_streams", "Máy chủ đang bận, hãy hỏi lại trạng thái sau",
+                       headers={"Retry-After": "5"})
     row, _pos = await _run_or_404(run_id, ctx)
     return row
 

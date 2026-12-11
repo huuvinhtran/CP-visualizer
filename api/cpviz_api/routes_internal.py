@@ -18,7 +18,7 @@ from typing import Annotated
 
 import anyio
 from fastapi import APIRouter, Depends, Header, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -26,7 +26,7 @@ from . import queue
 from .context import AppContext, get_ctx
 from .errors import ApiError
 from .models import runs, traces, worker_tokens
-from .results import ResultRejected, decompress_capped, evaluate, gzip_trace, parse_envelope
+from .results import ResultRejected, decompress_capped, evaluate, gzip_trace, jsonb_safe, parse_envelope
 from .util import sha256_hex
 
 log = logging.getLogger("cpviz_api.internal")
@@ -60,9 +60,14 @@ Worker = Annotated[dict, Depends(current_worker)]
 
 
 class LeaseRequest(BaseModel):
-    engine_version: str = Field(max_length=64)
+    engine_version: str = Field(max_length=64, pattern=r"^[0-9A-Za-z._-]*$")
     toolchain: str | None = Field(default=None, max_length=200)
     wait_s: float = Field(default=20.0, ge=0, le=60)
+
+    @field_validator("toolchain")
+    @classmethod
+    def _no_nul(cls, v: str | None) -> str | None:
+        return v.replace("\x00", "\ufffd") if v else v
 
 
 @router.post("/lease")
@@ -173,7 +178,7 @@ async def submit_result(job_id: str, request: Request, ctx: Ctx, worker: Worker,
                                                             gz_size=len(gz)).on_conflict_do_nothing())
             if outcome is None:
                 vals = dict(result_status="invalid_trace", trace_status=None, trace_sha256=None,
-                            result_meta={"reject_reason": reject[:500]}, cacheable=False)
+                            result_meta={"reject_reason": jsonb_safe(reject[:500])}, cacheable=False)
             else:
                 vals = dict(result_status=outcome.result_status, trace_status=outcome.trace_status,
                             trace_sha256=sha, result_meta=outcome.result_meta, cacheable=outcome.cacheable)

@@ -37,8 +37,13 @@ class AppContext:
                                  pool_pre_ping=True)
         vk = valkey_asyncio.from_url(settings.valkey_url, socket_timeout=2.0,
                                      socket_connect_timeout=2.0, health_check_interval=30)
+        # client nghe pub/sub: socket_timeout=None (thư viện mặc định 5 s, sẽ cắt kết nối khi
+        # kênh im lặng); health_check_interval gửi PING để phát hiện kết nối chết.
+        listener = valkey_asyncio.from_url(settings.valkey_url, socket_timeout=None,
+                                           socket_connect_timeout=2.0, socket_keepalive=True,
+                                           health_check_interval=30)
         return cls(
-            settings=settings, db=db, valkey=vk, limiter=RateLimiter(vk), hub=EventHub(vk),
+            settings=settings, db=db, valkey=vk, limiter=RateLimiter(vk), hub=EventHub(vk, listener),
             engine=Engine(settings.engine_dir, detect_timeout_s=settings.detect_timeout_s,
                           detect_concurrency=settings.detect_concurrency,
                           detect_memory_mb=settings.detect_memory_mb),

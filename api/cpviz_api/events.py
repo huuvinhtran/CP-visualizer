@@ -21,8 +21,12 @@ JOBS_CHANNEL = "cpviz:jobs"
 
 
 class EventHub:
-    def __init__(self, valkey) -> None:
+    def __init__(self, valkey, pubsub_client=None) -> None:
+        """`valkey`: client thường (có socket_timeout) để publish. `pubsub_client`: client riêng
+        KHÔNG có socket_timeout để nghe: kênh có thể im lặng hàng phút, socket_timeout sẽ cắt
+        kết nối nghe mỗi lần hết hạn."""
         self.valkey = valkey
+        self.pubsub_client = pubsub_client or valkey
         self._run_waiters: dict[str, set[asyncio.Event]] = defaultdict(set)
         self._job_waiters: set[asyncio.Event] = set()
         self._task: asyncio.Task | None = None
@@ -87,13 +91,15 @@ class EventHub:
                 await self._task
             except (asyncio.CancelledError, Exception):  # noqa: BLE001
                 pass
+        if self.pubsub_client is not self.valkey:
+            await self.pubsub_client.aclose()
 
     async def _listen(self) -> None:
         backoff = 1.0
         while True:
             pubsub = None
             try:
-                pubsub = self.valkey.pubsub(ignore_subscribe_messages=True)
+                pubsub = self.pubsub_client.pubsub(ignore_subscribe_messages=True)
                 await pubsub.subscribe(RUNS_CHANNEL, JOBS_CHANNEL)
                 backoff = 1.0
                 async for msg in pubsub.listen():

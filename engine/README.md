@@ -53,6 +53,15 @@ ghi `trace.json` và `program_stdout.txt`.
 - **Số nguyên ngoài ±(2^53 − 1) ghi dạng chuỗi**: `JSON.parse` ở trình duyệt làm tròn chúng
   (long long 10^18, hash). Đây là ngữ nghĩa của định dạng v1, phải đúng trước khi có link chia
   sẻ đầu tiên.
+- **detect() chịu được code đối nghịch.** API chạy nhận diện trên máy API (không trong sandbox)
+  với code tới 64 KiB, nên mọi bước phải gần tuyến tính: luật bắt đầu bằng chữ chỉ khớp ở đầu
+  từ, `[^;]*` giới hạn 400 ký tự, định danh dài quá 48 ký tự bị cắt khi so khớp, tìm định nghĩa
+  hàm bằng các bước tuyến tính, macro tự nhân bản dừng ở 4 lần độ dài code. Ca tệ nhất 64 KiB:
+  64 s (hoặc không xong) → dưới 0,7 s; nhãn trên mọi file mẫu không đổi
+  (`tests/test_detect_hardening.py`). API vẫn chạy detect() trong tiến trình con có giới hạn
+  thời gian để phòng luật mới viết sai.
+- **Phiên bản engine là dấu vân tay nội dung** (`version.py`): băm mọi file .py/.json của
+  engine. API đưa nó vào khoá cache và chỉ giao việc cho worker có cùng dấu vân tay.
 - **Kiểm tra trace bằng bộ viết tay**, đối chiếu với JSON Schema trong test: `jsonschema`
   mất 17 s cho trace 12 MB, bộ viết tay 0,3 s.
 
@@ -77,6 +86,6 @@ ghi `trace.json` và `program_stdout.txt`.
 ## Test
 
 ```bash
-python3 -m pytest engine/tests -v      # 37 bài: ca khó + đối chiếu schema (cần g++, gdb, jsonschema)
+python3 -m pytest engine/tests -v      # 53 bài: ca khó, đối chiếu schema, detect() đối nghịch (cần g++, gdb, jsonschema)
 python3 tests/test_cpviz.py --trace    # test hồi quy của bộ khởi đầu
 ```

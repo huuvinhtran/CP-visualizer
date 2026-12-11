@@ -208,6 +208,17 @@ async def test_memory_limit_with_partial_trace_and_without(harness: Harness):
                            "program_stdout": "partial <b>out</b>"}
 
 
+async def test_large_uncompressed_result_overrides_app_body_limit(harness: Harness):
+    """Route nhận kết quả có giới hạn riêng 16 MiB, ghi đè giới hạn 256 KiB của cả app."""
+    rid = await queue_one(harness)
+    w = await harness.fake_worker()
+    job = await w.lease_job()
+    raw = json.dumps(ok_envelope(job["code"], job["stdin"], n_steps=2000)).encode()
+    assert len(raw) > 300 * 1024
+    assert (await w.submit(job, raw=raw, compress=False)).status_code == 204
+    assert (await view(harness, rid))["result"]["steps"] == 2000
+
+
 async def test_uncompressed_result_is_accepted(harness: Harness):
     rid = await queue_one(harness)
     w = await harness.fake_worker()

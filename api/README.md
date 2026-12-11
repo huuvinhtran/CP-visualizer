@@ -169,6 +169,8 @@ python -m cpviz_api engine-version
   nguyên ngoài ±(2^53 − 1)), phong bì có danh sách trường, `validate_trace` với code/input của
   API. Kiểm tra chạy trong thread, không chặn event loop.
 - Nhận diện kỹ thuật chạy trong tiến trình con `python -I` có RLIMIT CPU/RAM và timeout.
+- Postgres không lưu được ký tự NUL: chuỗi từ worker đi vào `result_meta`/`toolchain` được thay
+  NUL bằng U+FFFD (trace gzip giữ nguyên byte 0); code/input/phản hồi chứa NUL → 422.
 - Không có định danh nào gửi sang bên thứ ba ngoài token Turnstile (nếu bật, không kèm IP).
 - Thời hạn: lượt không chia sẻ 7 ngày; HMAC của IP 30 ngày (khoá đổi mỗi tháng); link ≥ 12 tháng
   từ lần mở cuối (xoá sau 400 ngày không mở), xoá link cuối thì xoá luôn code + input; bia mộ
@@ -187,7 +189,7 @@ python -m cpviz_api engine-version
 ## Test
 
 ```bash
-python -m pytest api/tests -m "not sandbox"              # 71 bài: Postgres + Valkey thật, worker giả
+python -m pytest api/tests -m "not sandbox"              # 80 bài: Postgres + Valkey thật, worker giả
 sudo -E python -m pytest api/tests -m sandbox            # 2 bài: uvicorn + agent + jail + g++/gdb thật
 ```
 

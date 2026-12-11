@@ -31,11 +31,11 @@ Cần Linux, quyền root, `g++`, `gdb`, `python3` ≥ 3.12, `libseccomp2`.
 ```bash
 python3 -m pytest engine/tests -v        # engine: 53 bài (cần g++, gdb, jsonschema)
 cd sandbox
-sudo python3 -m pytest tests -v          # sandbox: 42 bài, gồm engine thật trong jail và agent
+sudo python3 -m pytest tests -v          # sandbox: 45 bài, gồm engine thật trong jail và agent
 sudo python3 -m cpviz_sandbox check      # trace một bài mẫu trong sandbox
 cd ..
 pip install -r api/requirements-dev.txt  # API: cần PostgreSQL + Valkey/Redis đang chạy
-python3 -m pytest api/tests -m "not sandbox"   # 71 bài
+python3 -m pytest api/tests -m "not sandbox"   # 80 bài
 sudo -E python3 -m pytest api/tests -m sandbox # 2 bài: API + agent + jail thật
 ```
 

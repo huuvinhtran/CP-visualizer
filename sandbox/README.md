@@ -18,6 +18,7 @@ sandbox/
     hostile/        14 chương trình phá hoại + 1 bài hợp lệ (đệ quy sâu)
     test_sandbox.py 32 bài test (9 bài chạy engine thật trong jail)
     test_agent.py   10 bài cho agent với API giả (không cần root)
+    test_jail_python.py 3 bài: chọn trình thông dịch dựng jail (không cần root)
     stress/         3 bộ kiểm tra chạy tay (~7 phút): code kiểu thi, phá hoại dưới gdb,
                     chạy song song / worker bị giết
 ../worker/Dockerfile  image worker (Ubuntu 24.04 + g++ + gdb + libseccomp2)
@@ -188,6 +189,10 @@ và ghi thêm `/box/program_stdout.txt`.
 - **cgroup v2 ngoài Docker** đã được CI job `test` kiểm chứng (20/20 qua trên ubuntu-24.04).
 - Worker cần `--privileged` (giống Judge0 chạy isolate). Vì vậy hãy đặt worker trên **máy
   riêng không giữ bí mật**, và chỉ cho nó nói chuyện với hàng đợi.
+- Tiến trình dựng jail chạy bằng Python có stdlib nằm dưới `/usr` (jail chỉ gắn `/usr` của
+  host): nếu `sys.executable` có stdlib ở chỗ khác (vd. `/opt/hostedtoolcache` của
+  actions/setup-python) thì dùng `/usr/bin/python3`, hoặc đặt `CPVIZ_JAIL_PYTHON`. Lỗi từng
+  gặp trên CI với Python 3.14: "No module named 'warnings'" sau chroot.
 - seccomp đang là danh sách chặn (denylist). Có thể siết thành danh sách cho phép sau khi
   ghi lại các syscall mà g++ và gdb thực sự dùng.
 - `RLIMIT_NPROC` tính theo uid trên toàn máy. Nếu chạy nhiều job song song mà không có

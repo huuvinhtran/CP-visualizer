@@ -75,6 +75,23 @@ CASES = {
 }
 
 
+def _diagnose(rid: str) -> str:
+    """result_meta (sandbox, engine_stderr, trace_error) của một lượt: in ra khi test đỏ."""
+    import asyncio
+
+    import asyncpg
+
+    from conftest import DB_URL
+
+    async def fetch():
+        conn = await asyncpg.connect(DB_URL.replace("postgresql+asyncpg://", "postgresql://"))
+        try:
+            return await conn.fetchrow("SELECT result_status, trace_status, result_meta FROM runs WHERE id = $1", rid)
+        finally:
+            await conn.close()
+    return repr(dict(asyncio.run(fetch()) or {}))
+
+
 def _wait_done(c: httpx.Client, rid: str, timeout: float = 90) -> dict:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -112,6 +129,8 @@ def test_agent_runs_real_jobs_end_to_end(database):
                     assert r.status_code == 202, r.text
                     ids[name] = r.json()["id"]
                 res = {name: _wait_done(c, rid) for name, rid in ids.items()}
+                bad = {name: _diagnose(ids[name]) for name, v in res.items() if v["result"]["status"] != "ok"}
+                assert not bad, bad
 
                 s = res["sum"]["result"]
                 assert s["status"] == "ok" and s["trace_status"] == "finished" and s["exit_code"] == 0

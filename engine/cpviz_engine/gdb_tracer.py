@@ -305,6 +305,8 @@ def to_json(val, depth=0, zero_trim=False):
             if not hasattr(vis, "children"):
                 s = vis.to_string()
                 return (clip(s) if s is not None else None), {"kind": "opaque"}
+            if str(st).startswith("std::bitset<"):
+                return bitset_bits(vis, st, depth)
             summary = vis.to_string()
             summary = str(summary) if summary is not None else ""
             m = SIZE_RE.search(summary)
@@ -375,6 +377,9 @@ def to_json(val, depth=0, zero_trim=False):
             addr = int(val)
             return (hex(addr) if addr else None), {"kind": "pointer"}
         if code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
+            if str(st).startswith("std::array<"):
+                # libstdc++ không có pretty printer cho std::array: bỏ lớp vỏ _M_elems
+                return to_json(val["_M_elems"], depth, zero_trim)
             if depth >= MAX_DEPTH:
                 return "…", {"kind": "struct"}
             out = {}
@@ -391,6 +396,20 @@ def to_json(val, depth=0, zero_trim=False):
         return clip(val), {"kind": "other"}
     except Exception as e:  # giá trị chưa khởi tạo / không đọc được
         return "?", {"kind": "error", "error": clip(e)[:80]}
+
+
+def bitset_bits(vis, st, depth):
+    """Printer của libstdc++ chỉ liệt kê các bit bật ([0] = 1, [2] = 1…), mất vị trí nếu chỉ
+    giữ giá trị. Trả đủ dãy bit theo chỉ số để khớp với bs[i] trong code."""
+    n = int(st.template_argument(0))
+    cap = MAX_ELEMS if depth == 0 else max(8, MAX_ELEMS // 4)
+    bits = [0] * min(n, cap)
+    for name, child in vis.children():
+        i = int(str(name).strip("[]"))
+        if i >= len(bits):
+            break
+        bits[i] = 1 if int(child) else 0
+    return bits, {"kind": "bitset", "size": n, "truncated": n > len(bits)}
 
 
 def frame_vars(frame):

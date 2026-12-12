@@ -167,3 +167,15 @@ def test_int128_values_are_read():
     assert loc["v"]["value"] == [1, str(2 ** 70)]
     assert loc["ld"]["value"] == 2.5
     assert t["steps"][-1]["globals"]["uu"]["value"] == 5
+
+
+def test_bitset_keeps_positions_and_std_array_is_an_array():
+    t, _ = run_case("std_bitset_array.cpp")
+    assert t["stdout"] == "10000101 3 9 1\n"
+    last = t["steps"][-1]
+    loc = last["stack"][-1]["locals"]
+    assert loc["bs"]["value"] == [1, 0, 1, 0, 0, 0, 0, 1] and loc["bs"]["kind"] == "bitset"
+    assert loc["m"]["value"] == [[1, 2], [3, 4]] and loc["m"]["kind"] == "array"
+    assert last["globals"]["g"]["value"] == [9, 8, 7, 6]
+    big = last["globals"]["big"]
+    assert big["size"] == 100000 and big["truncated"] and big["value"][3] == 1

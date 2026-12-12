@@ -23,6 +23,7 @@
 - [ ] T020 [US1] `explain/prompt.py` + `PROMPT_VERSION`; test chèn lệnh qua comment (10 biến thể)
 - [ ] T021 [US1] `ClaudeExplainer` trong `explainer.py`: stream, structured output, prompt caching, xử lý 429/400 spend limit
 - [ ] T022 [US1] `explain/router.py`: `POST /api/v1/runs/{run_id}/explain` (SSE `delta`/`done`/`error`), nối vào `main.py`
+- [ ] T029 [US1] Giải thích lượt lỗi dịch: đầu vào là code + thông báo g++ (không có trace), test với `FakeExplainer`
 - [ ] T023 [US1] Test API đầy đủ với `FakeExplainer`: cache, hết lượt, tạm dừng, không có khoá
 - [ ] T024 [P] [US1] `web/src/features/explain/useExplain.ts` + `consent.ts`
 - [ ] T025 [US1] `ExplainPanel.tsx`: nút, hộp đồng ý, nhãn "AI có thể sai", chữ stream, số dòng bấm được; gắn vào `EditorPage.tsx`, `SharePage.tsx`

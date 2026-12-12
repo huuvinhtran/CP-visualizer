@@ -1,4 +1,6 @@
 # Chạy thử toàn bộ đường đi trên MỘT máy dev Linux: Postgres + Valkey + API + worker.
+# Muốn có cả giao diện web và không phải tạo token bằng tay: dùng compose.yml ở gốc repo
+# (docs/chay-thu.md).
 # KHÔNG dùng cho production (bước 7: Caddy HTTPS, worker trên máy riêng, bí mật thật).
 #
 #   docker compose -f api/compose.dev.yml up -d postgres valkey
@@ -7,8 +9,7 @@
 #   CPVIZ_WORKER_TOKEN=cpvw_... docker compose -f api/compose.dev.yml up -d api worker
 #   curl -s localhost:8000/api/v1/health
 #
-# Ghi chú: chưa chạy thử được trên máy dựng (không kéo được ảnh từ Docker Hub); CI dựng cả hai
-# ảnh và kiểm tra dấu vân tay engine của chúng trùng nhau.
+# Ghi chú: compose.yml ở gốc repo (cùng ảnh API + worker) đã chạy trọn vẹn ngày 12/12/2026.
 name: cpviz-dev
 
 services:

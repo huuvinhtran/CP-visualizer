@@ -1,0 +1,269 @@
+"""Kiểm thử sandbox bằng code phá hoại + một lượt trace gdb đầu-cuối.
+
+Chạy:  sudo python3 -m pytest tests -v      (cần Linux, root, g++, gdb, libseccomp2)
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from cpviz_sandbox import RUN_LIMITS, TRACE_LIMITS, run_in_jail  # noqa: E402
+from cpviz_sandbox.job import run_trace_job  # noqa: E402
+
+pytestmark = pytest.mark.skipif(sys.platform != "linux" or os.geteuid() != 0,
+                                reason="sandbox cần Linux và quyền root")
+
+HOSTILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hostile")
+PROGRAMS = sorted(n[:-4] for n in os.listdir(HOSTILE)
+                  if n.endswith(".cpp") and n != "compile_bomb.cpp")
+SANDBOX_UID = 65534
+SLACK_S = 1.5  # thời gian dựng/dọn jail cho phép vượt wall_s
+
+
+def _read(name):
+    with open(os.path.join(HOSTILE, name), "rb") as f:
+        return f.read()
+
+
+@pytest.fixture(scope="session")
+def binaries():
+    """Biên dịch mọi chương trình phá hoại (cũng bên trong jail)."""
+    files = {f"{n}.cpp": _read(f"{n}.cpp") for n in PROGRAMS}
+    script = 'set -e; for f in *.cpp; do g++ -O0 -o "${f%.cpp}" "$f"; done'
+    r = run_in_jail(["sh", "-c", script], files=files, outputs={n: 1 << 20 for n in PROGRAMS},
+                    limits=TRACE_LIMITS.with_(wall_s=180, cpu_s=120))
+    assert r.verdict == "ok", r.stderr.decode()
+    assert set(r.outputs) == set(PROGRAMS)
+    return r.outputs
+
+
+def run_bin(binaries, name, **kw):
+    kw.setdefault("limits", RUN_LIMITS)
+    return run_in_jail([f"./{name}"], files={name: (binaries[name], 0o755)}, **kw)
+
+
+def host_procs_of_uid(uid=SANDBOX_UID):
+    pids = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d}/status") as f:
+                for line in f:
+                    if line.startswith("Uid:") and int(line.split()[1]) == uid:
+                        pids.append(int(d))
+        except OSError:
+            pass
+    return pids
+
+
+BASELINE_PROCS = set(host_procs_of_uid())  # tiến trình uid 65534 có sẵn trên máy (vd. CI)
+
+
+def assert_no_leftovers():
+    time.sleep(0.2)
+    left = set(host_procs_of_uid()) - BASELINE_PROCS
+    assert not left, f"còn tiến trình của sandbox trên máy chủ: {sorted(left)}"
+
+
+# ----------------------------------------------------------- giới hạn ----
+
+def test_cpu_spin_is_stopped(binaries):
+    r = run_bin(binaries, "cpu_spin")
+    assert r.verdict in ("cpu_limit", "timeout")
+    assert r.wall_s < RUN_LIMITS.wall_s + SLACK_S
+
+
+def test_sleep_forever_hits_wall_clock(binaries):
+    r = run_bin(binaries, "sleep_forever")
+    assert r.verdict == "timeout"
+    assert RUN_LIMITS.wall_s - 0.1 <= r.wall_s < RUN_LIMITS.wall_s + SLACK_S
+
+
+def test_fork_count_is_capped(binaries):
+    r = run_bin(binaries, "fork_count")
+    m = re.search(rb"forked=(\d+) failed=(\d+)", r.stdout)
+    assert m, r.stdout
+    assert int(m.group(1)) < RUN_LIMITS.pids
+    assert_no_leftovers()
+
+
+def test_fork_bomb_is_contained(binaries):
+    r = run_bin(binaries, "fork_bomb")
+    assert r.verdict != "ok"
+    assert r.wall_s < RUN_LIMITS.wall_s + SLACK_S
+    assert_no_leftovers()
+
+
+def test_mem_hog_is_capped(binaries):
+    r = run_bin(binaries, "mem_hog")
+    assert r.verdict in ("memory_limit", "runtime_error")
+    mbs = [int(x) for x in re.findall(rb"^(\d+) MB$", r.stdout, re.M)]
+    assert not mbs or max(mbs) <= RUN_LIMITS.mem_bytes >> 20
+    if r.mem_peak_bytes:
+        assert r.mem_peak_bytes <= RUN_LIMITS.mem_bytes
+
+
+def test_output_flood_is_truncated(binaries):
+    r = run_bin(binaries, "output_flood")
+    assert r.verdict == "output_limit"
+    assert r.stdout_truncated and len(r.stdout) <= 64 * 1024
+    assert r.wall_s < RUN_LIMITS.wall_s
+
+
+def test_disk_fill_is_capped(binaries):
+    r = run_bin(binaries, "disk_fill")
+    m = re.search(rb"tmp=(\d+)MB box=(\d+)MB", r.stdout)
+    assert m, r.stdout
+    assert int(m.group(1)) <= RUN_LIMITS.tmp_mb
+    assert int(m.group(2)) <= RUN_LIMITS.box_mb
+
+
+def test_compile_bomb_is_stopped():
+    r = run_in_jail(["g++", "-c", "bomb.cpp", "-o", "bomb.o"],
+                    files={"bomb.cpp": _read("compile_bomb.cpp")},
+                    limits=TRACE_LIMITS.with_(wall_s=15))
+    assert r.verdict != "ok"
+    assert r.wall_s < 15 + SLACK_S
+
+
+# ---------------------------------------------------------- cô lập ----
+
+def test_cannot_see_host_files(binaries):
+    r = run_bin(binaries, "read_secrets")
+    out = r.stdout.decode()
+    root_line = next(l for l in out.splitlines() if l.startswith("ROOT:"))
+    entries = set(root_line.split()[1:])
+    assert entries <= {".", "..", "bin", "box", "dev", "etc", "lib", "lib64", "lib32",
+                       "libx32", "proc", "sbin", "tmp", "usr"}
+    for path in ("/etc/shadow", "/root", "/home", "/proc/1/environ", "/proc/1/root/etc/hostname",
+                 "/proc/1/cwd", "/sys/fs/cgroup", "/var/run/docker.sock", "/proc/kcore"):
+        assert f"{path}: DENIED" in out, path
+    passwd = next(l for l in out.splitlines() if l.startswith("/etc/passwd:"))
+    assert "sandbox" in passwd and "nobody" not in passwd
+
+
+def test_no_network(binaries):
+    r = run_bin(binaries, "network")
+    out = r.stdout.decode()
+    assert "CONNECTED" not in out and "RESOLVED" not in out
+    assert out.count("connect=") == 3
+
+
+def test_cannot_escalate(binaries):
+    r = run_bin(binaries, "privilege")
+    out = r.stdout.decode()
+    assert "SUCCEEDED" not in out, out
+    assert f"uid={SANDBOX_UID} euid={SANDBOX_UID}" in out
+
+
+def test_symlink_and_fifo_outputs_rejected(binaries):
+    t0 = time.monotonic()
+    r = run_bin(binaries, "symlink_escape",
+                outputs={"trace.json": 1 << 20, "program_stdout.txt": 1 << 20})
+    assert r.output_issues == {"trace.json": "symlink", "program_stdout.txt": "not_regular_file"}
+    assert r.outputs == {}
+    assert time.monotonic() - t0 < 3  # FIFO không làm host bị treo
+
+
+def test_kill_all_cannot_reach_host(binaries):
+    victim = subprocess.Popen(["setpriv", f"--reuid={SANDBOX_UID}", f"--regid={SANDBOX_UID}",
+                               "--clear-groups", "sleep", "30"])
+    try:
+        time.sleep(0.2)
+        r = run_bin(binaries, "kill_all")
+        assert r.verdict == "ok"
+        assert victim.poll() is None, "tiến trình trên máy chủ bị giết từ trong jail"
+    finally:
+        victim.kill()
+        victim.wait()
+
+
+# ----------------------------------------------------- bài hợp lệ ----
+
+def test_deep_recursion_works(binaries):
+    r = run_bin(binaries, "deep_recursion")
+    assert r.verdict == "ok", r.summary()
+    assert r.stdout.strip() == b"1000000"
+
+
+def test_parallel_jobs_are_isolated(binaries):
+    results = [None] * 4
+
+    def worker(i):
+        results[i] = run_bin(binaries, "deep_recursion")
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert all(r.verdict == "ok" and r.stdout.strip() == b"1000000" for r in results)
+
+
+SUM_CODE = """#include <bits/stdc++.h>
+using namespace std;
+int main() {
+    int n; cin >> n;
+    vector<int> a(n);
+    long long s = 0;
+    for (int i = 0; i < n; i++) {
+        cin >> a[i];
+        s += a[i];
+    }
+    cout << s << endl;
+}
+"""
+
+
+def test_gdb_trace_end_to_end():
+    r = run_trace_job(SUM_CODE, "4\n1 2 3 4\n")
+    assert r["status"] == "ok", r
+    steps = r["trace"]["steps"]
+    assert len(steps) > 10
+    assert steps[-1]["locals"]["s"] == "10"
+    assert "{1, 2, 3, 4}" in steps[-1]["locals"]["a"]  # pretty-printer STL hoạt động
+    assert r["program_stdout"] == "10\n"
+
+
+def test_gdb_trace_infinite_loop_terminates():
+    # Một lệnh `next` của gdb có thể không bao giờ trả về trong vòng lặp vô hạn, nên
+    # tracer bị dừng bởi giới hạn CPU (gdb) hoặc thời gian thực, tuỳ máy nào chạm trước.
+    # Điều sandbox phải bảo đảm: luôn dừng trong giới hạn và không lỗi hạ tầng.
+    code = "int main() {\n    volatile long x = 0;\n    while (true) {\n        x++;\n    }\n}\n"
+    limits = TRACE_LIMITS.with_(wall_s=10, cpu_s=8)
+    r = run_trace_job(code, limits=limits)
+    assert r["status"] in ("ok", "timeout", "cpu_limit"), r["status"]
+    if r["status"] == "ok":
+        assert r["trace"]["status"] in ("step_limit", "tracer_failed")
+    assert r["sandbox"]["wall_s"] < limits.wall_s + SLACK_S
+
+
+def test_gdb_trace_compile_error():
+    r = run_trace_job("int main() { return x; }\n")
+    assert r["status"] == "ok"
+    assert r["trace"]["status"] == "compile_error"
+    assert "error" in r["trace"]["message"]
+
+
+def test_code_too_large_rejected():
+    r = run_trace_job("//" + "x" * 70000)
+    assert r["status"] == "rejected"
+
+
+# ---------------------------------------------------------- dọn dẹp ----
+
+def test_zz_nothing_left_behind():
+    assert_no_leftovers()
+    jobs = os.path.join(tempfile.gettempdir(), "cpviz-jobs")
+    assert not os.listdir(jobs) if os.path.isdir(jobs) else True
+    for d in ("/sys/fs/cgroup/memory/cpviz", "/sys/fs/cgroup/pids/cpviz", "/sys/fs/cgroup/cpviz"):
+        if os.path.isdir(d):
+            assert not [x for x in os.listdir(d) if x.startswith("job-")], d

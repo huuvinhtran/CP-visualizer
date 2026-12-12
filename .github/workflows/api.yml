@@ -53,7 +53,7 @@ jobs:
           alembic upgrade head
 
       - name: Test API (Postgres + Valkey thật, worker giả)
-        run: python -m pytest api/tests -v -m "not sandbox"
+        run: python -m pytest api/tests api/cpviz_api/explain/tests -v -m "not sandbox"
 
       # Jail cần root: agent thật + jail thật + g++/gdb thật nói chuyện với API qua HTTP.
       - name: Test end-to-end agent + sandbox thật

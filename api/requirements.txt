@@ -9,3 +9,4 @@ alembic==1.20.*
 valkey==6.2.*
 httpx==0.29.*
 uvicorn[standard]==0.56.*
+anthropic==2.20.*                 # giải thích AI (bước 6), SDK chính thức

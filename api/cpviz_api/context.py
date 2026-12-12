@@ -1,6 +1,7 @@
 """Trạng thái dùng chung của một tiến trình API (kết nối DB, Valkey, engine...)."""
 from __future__ import annotations
 
+import asyncio
 import time
 from dataclasses import dataclass, field
 
@@ -30,6 +31,8 @@ class AppContext:
     turnstile: Turnstile
     sse_connections: int = 0
     _flag_cache: dict = field(default_factory=dict)
+    explainer: object = None
+    background_tasks: set = field(default_factory=set)
 
     @classmethod
     def create(cls, settings: Settings) -> "AppContext":
@@ -48,9 +51,14 @@ class AppContext:
                           detect_concurrency=settings.detect_concurrency,
                           detect_memory_mb=settings.detect_memory_mb),
             turnstile=Turnstile(settings.turnstile_secret, settings.turnstile_verify_url),
+            explainer=_make_explainer(settings),
         )
 
     async def aclose(self) -> None:
+        if self.background_tasks:
+            await asyncio.gather(*self.background_tasks, return_exceptions=True)
+        if hasattr(self.explainer, "aclose"):
+            await self.explainer.aclose()
         await self.turnstile.aclose()
         await self.valkey.aclose()
         await self.db.dispose()
@@ -72,6 +80,15 @@ class AppContext:
 
     def invalidate_flags(self) -> None:
         self._flag_cache.clear()
+
+
+def _make_explainer(settings: Settings):
+    from .explain.explainer import ClaudeExplainer, FakeExplainer
+    if settings.anthropic_api_key:
+        return ClaudeExplainer(settings.anthropic_api_key, settings.ai_model, settings.ai_effort, settings.ai_timeout_s)
+    if settings.ai_fake:
+        return FakeExplainer(delay_s=0.0 if settings.env == "test" else 0.05)
+    return None
 
 
 def get_ctx(request: Request) -> AppContext:

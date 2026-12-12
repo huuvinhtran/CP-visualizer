@@ -1,0 +1,162 @@
+// Thanh tua + phím tắt. Phím (kiểu VisuAlgo / VS Code): ←/→ bước, Space chạy/dừng, −/+ tốc độ,
+// Home/End, PageUp/PageDown ±10 bước, F10 bước qua, F11 bước vào, Shift+F11 ra khỏi hàm.
+// Không dùng phím chữ (đụng bộ gõ Telex/VNI) và tắt hết khi đang gõ trong editor/ô nhập.
+import { useEffect, useMemo, useState } from "react";
+import { SPEEDS, useViewer } from "../lib/store";
+import { callMarks } from "../lib/trace";
+import { useI18n } from "../i18n";
+
+const JUMP = 10;
+
+function isTyping(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  if (!el) return false;
+  return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || !!el.closest(".monaco-editor");
+}
+
+export function stepActions() {
+  const s = useViewer.getState;
+  const n = () => s().trace?.steps.length ?? 0;
+  return {
+    next: () => {
+      const st = s();
+      if (st.predict && st.step < n() - 1) return false; // dự đoán: phải bấm dòng
+      st.go(st.step + 1, true);
+      return true;
+    },
+    prev: () => s().go(s().step - 1, true),
+    first: () => s().go(0),
+    last: () => s().go(n() - 1),
+    jump: (d: number) => s().go(s().step + d),
+    over: () => {
+      // F10: bước tới bước kế tiếp có độ sâu ≤ độ sâu hiện tại
+      const { trace, step, go } = s();
+      if (!trace) return;
+      const d = trace.steps[step].depth;
+      for (let i = step + 1; i < trace.steps.length; i++) if (trace.steps[i].depth <= d) return go(i, true);
+      go(trace.steps.length - 1);
+    },
+    out: () => {
+      const { trace, step, go } = s();
+      if (!trace) return;
+      const d = trace.steps[step].depth;
+      for (let i = step + 1; i < trace.steps.length; i++) if (trace.steps[i].depth < d) return go(i, true);
+      go(trace.steps.length - 1);
+    },
+  };
+}
+
+export function Controls() {
+  const { t } = useI18n();
+  const trace = useViewer((s) => s.trace!);
+  const step = useViewer((s) => s.step);
+  const playing = useViewer((s) => s.playing);
+  const speed = useViewer((s) => s.speed);
+  const predict = useViewer((s) => s.predict);
+  const guesses = useViewer((s) => s.guesses);
+  const correct = useViewer((s) => s.correct);
+  const { go, setPlaying, setSpeed, setPredict } = useViewer.getState();
+  const a = useMemo(stepActions, []);
+  const total = trace.steps.length;
+  const marks = useMemo(() => callMarks(trace.steps), [trace.steps]);
+  const [draft, setDraft] = useState<string | null>(null);
+
+  // tự chạy
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      const st = useViewer.getState();
+      if (st.step >= total - 1) st.setPlaying(false);
+      else st.go(st.step + 1);
+    }, SPEEDS[speed]);
+    return () => clearInterval(id);
+  }, [playing, speed, total]);
+
+  // phím tắt
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const st = useViewer.getState();
+      let handled = true;
+      switch (e.key) {
+        case "ArrowRight": a.next(); break;
+        case "ArrowLeft": a.prev(); break;
+        case "Home": a.first(); break;
+        case "End": a.last(); break;
+        case "PageDown": a.jump(JUMP); break;
+        case "PageUp": a.jump(-JUMP); break;
+        case " ": if (!st.predict) st.setPlaying(!st.playing); break;
+        case "-": case "_": st.setSpeed(st.speed - 1); break;
+        case "+": case "=": st.setSpeed(st.speed + 1); break;
+        case "F10": a.over(); break;
+        case "F11": if (e.shiftKey) a.out(); else a.next(); break;
+        default: handled = false;
+      }
+      if (handled) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [a]);
+
+  const commitDraft = () => {
+    if (draft !== null && /^\d+$/.test(draft)) go(parseInt(draft, 10) - 1);
+    setDraft(null);
+  };
+
+  return (
+    <div className="controls" role="toolbar" aria-label={t("ctl.toolbar")}>
+      <div className="row">
+        <button onClick={a.first} title={t("ctl.first")} aria-label={t("ctl.first")}>⏮</button>
+        <button onClick={() => a.jump(-JUMP)} title={t("ctl.back_n", { n: JUMP })} aria-label={t("ctl.back_n", { n: JUMP })}>−{JUMP}</button>
+        <button onClick={a.prev} title={t("ctl.prev")} aria-label={t("ctl.prev")}>◀</button>
+        <button className="primary play" onClick={() => setPlaying(!playing)} disabled={predict} title={t("ctl.play_title")}>
+          {playing ? t("ctl.pause") : t("ctl.play")}
+        </button>
+        <button onClick={a.next} title={t("ctl.next")} aria-label={t("ctl.next")}>▶</button>
+        <button onClick={() => a.jump(JUMP)} title={t("ctl.fwd_n", { n: JUMP })} aria-label={t("ctl.fwd_n", { n: JUMP })}>+{JUMP}</button>
+        <button onClick={a.last} title={t("ctl.last")} aria-label={t("ctl.last")}>⏭</button>
+        <button onClick={a.over} title={t("ctl.over")}>F10</button>
+        <button onClick={a.out} title={t("ctl.out")}>⇧F11</button>
+        <span className="stepbox">
+          {t("ctl.step")}{" "}
+          <input
+            aria-label={t("ctl.step_input")}
+            inputMode="numeric"
+            value={draft ?? String(step + 1)}
+            onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 7))}
+            onBlur={commitDraft}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitDraft();
+              if (e.key === "Escape") setDraft(null);
+            }}
+            size={Math.max(3, String(total).length)}
+          />{" "}
+          / {total}
+        </span>
+        <label className="speed">
+          {t("ctl.speed")}
+          <input type="range" min={0} max={SPEEDS.length - 1} value={speed} onChange={(e) => setSpeed(+e.target.value)} />
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={predict} onChange={(e) => setPredict(e.target.checked)} /> {t("ctl.predict")}
+        </label>
+        {guesses > 0 && <span className="muted small">{t("ctl.score", { correct, guesses })}</span>}
+      </div>
+      <div className="slider-wrap">
+        <input
+          type="range"
+          className="slider"
+          min={0}
+          max={Math.max(0, total - 1)}
+          value={step}
+          onChange={(e) => go(+e.target.value)}
+          aria-label={t("ctl.slider")}
+        />
+        <div className="marks" aria-hidden>
+          {total > 1 &&
+            marks.map((m) => <span key={m.step} className="mark" style={{ left: `${(m.step / (total - 1)) * 100}%` }} title={t("ctl.call_mark", { func: m.func, step: m.step + 1 })} />)}
+        </div>
+      </div>
+    </div>
+  );
+}

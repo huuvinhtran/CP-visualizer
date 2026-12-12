@@ -25,6 +25,8 @@ export function Header({ children }: { children?: ReactNode }) {
 
 export function FooterLinks() {
   const { t, locale } = useI18n();
+  const other = locale === "vi" ? "en" : "vi";
+  const switchLang = () => navigate(location.pathname.replace(/^\/(vi|en)(?=\/|$)/, `/${other}`) + location.search);
   const link = (path: string, label: string) => (
     <a
       href={`/${locale}/${path}`}
@@ -38,7 +40,18 @@ export function FooterLinks() {
   );
   return (
     <footer className="links">
-      {link("terms", t("nav.terms"))} · {link("privacy", t("nav.privacy"))} · <span>{t("footer.shortcuts")}</span>
+      {link("terms", t("nav.terms"))} · {link("privacy", t("nav.privacy"))} ·{" "}
+      <a
+        href={`/${other}/`}
+        lang={other}
+        onClick={(e) => {
+          e.preventDefault();
+          switchLang();
+        }}
+      >
+        {t("nav.other_lang")}
+      </a>{" "}
+      · <span>{t("footer.shortcuts")}</span>
     </footer>
   );
 }

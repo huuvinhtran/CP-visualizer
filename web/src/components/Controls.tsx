@@ -8,10 +8,16 @@ import { useI18n } from "../i18n";
 
 const JUMP = 10;
 
+const TOGGLE_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset"]);
+
+/** Phím đang dành cho ô nhập/editor (không xử lý phím tắt). Ô đánh dấu (vd. "Đoán dòng
+ *  tiếp theo") vẫn cho phím mũi tên đi bước, chỉ giữ Space để bật/tắt chính nó. */
 function isTyping(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
   if (!el) return false;
-  return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || !!el.closest(".monaco-editor");
+  if (el.isContentEditable || el.closest(".monaco-editor")) return true;
+  if (el.tagName === "INPUT" && TOGGLE_INPUTS.has((el as HTMLInputElement).type)) return e.key === " " || e.key === "Enter";
+  return ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
 }
 
 export function stepActions() {
@@ -85,7 +91,12 @@ export function Controls() {
         case "End": a.last(); break;
         case "PageDown": a.jump(JUMP); break;
         case "PageUp": a.jump(-JUMP); break;
-        case " ": if (!st.predict) st.setPlaying(!st.playing); break;
+        case " ":
+          if (!st.predict) {
+            if (!st.playing && st.step >= (st.trace?.steps.length ?? 0) - 1) st.go(0);
+            st.setPlaying(!st.playing);
+          }
+          break;
         case "-": case "_": st.setSpeed(st.speed - 1); break;
         case "+": case "=": st.setSpeed(st.speed + 1); break;
         case "F10": a.over(); break;
@@ -98,6 +109,12 @@ export function Controls() {
     return () => window.removeEventListener("keydown", onKey);
   }, [a]);
 
+  const togglePlay = () => {
+    const st = useViewer.getState();
+    if (!st.playing && st.step >= total - 1) go(0); // ở bước cuối: chạy lại từ đầu
+    setPlaying(!st.playing);
+  };
+
   const commitDraft = () => {
     if (draft !== null && /^\d+$/.test(draft)) go(parseInt(draft, 10) - 1);
     setDraft(null);
@@ -109,14 +126,14 @@ export function Controls() {
         <button onClick={a.first} title={t("ctl.first")} aria-label={t("ctl.first")}>⏮</button>
         <button onClick={() => a.jump(-JUMP)} title={t("ctl.back_n", { n: JUMP })} aria-label={t("ctl.back_n", { n: JUMP })}>−{JUMP}</button>
         <button onClick={a.prev} title={t("ctl.prev")} aria-label={t("ctl.prev")}>◀</button>
-        <button className="primary play" onClick={() => setPlaying(!playing)} disabled={predict} title={t("ctl.play_title")}>
+        <button className="primary play" onClick={togglePlay} disabled={predict} title={t("ctl.play_title")}>
           {playing ? t("ctl.pause") : t("ctl.play")}
         </button>
         <button onClick={a.next} title={t("ctl.next")} aria-label={t("ctl.next")}>▶</button>
         <button onClick={() => a.jump(JUMP)} title={t("ctl.fwd_n", { n: JUMP })} aria-label={t("ctl.fwd_n", { n: JUMP })}>+{JUMP}</button>
         <button onClick={a.last} title={t("ctl.last")} aria-label={t("ctl.last")}>⏭</button>
-        <button onClick={a.over} title={t("ctl.over")}>F10</button>
-        <button onClick={a.out} title={t("ctl.out")}>⇧F11</button>
+        <button className="kbd-only" onClick={a.over} title={t("ctl.over")}>F10</button>
+        <button className="kbd-only" onClick={a.out} title={t("ctl.out")}>⇧F11</button>
         <span className="stepbox">
           {t("ctl.step")}{" "}
           <input

@@ -60,6 +60,9 @@ khi chương trình đổi frame, đổi dòng, hoặc nhảy lùi trong cùng m
 - nhiều câu lệnh trên một dòng = một bước;
 - vòng lặp viết trên một dòng (`for (...) s += a[i];`) chạy tốc độ thật, thường là một bước;
 - vào hàm (kể cả đệ quy) luôn là bước mới, ở dòng khai báo hàm hoặc dòng đầu thân hàm.
+- `locals` chỉ có biến đã khai báo tới dòng hiện tại. Biến khai báo ngay ở dòng sắp chạy
+  (`for (int i = 0; ...)`, `int x = f();`) chỉ xuất hiện khi chương trình đã qua dòng đó trong
+  lần gọi hàm này, vì trước đó giá trị là rác của stack.
 
 ## Quy ước giá trị
 

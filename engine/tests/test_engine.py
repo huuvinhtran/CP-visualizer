@@ -189,3 +189,17 @@ def test_deep_recursion_only_marks_frames_that_changed():
     for s in deep:
         inner = len(s["stack"]) - 1
         assert all(int(ref.split(":")[0]) >= inner - 1 for ref in s["changed"] if not ref.startswith("g:")), s["changed"]
+
+
+def test_variable_is_hidden_until_its_declaration_line_ran():
+    t, _ = run_case("decl_line.cpp")
+    assert t["stdout"] == "5 20\n"
+    steps = t["steps"]
+    main_at = lambda ln: [s["stack"][-1]["locals"] for s in steps if s["stack"][-1]["func"].startswith("main") and s["line"] == ln]
+    for_header = main_at(9)
+    assert "i" not in for_header[0]
+    assert [loc["i"]["value"] for loc in for_header[1:]] == [0, 1, 2]
+    assert "t" not in main_at(10)[0]
+    assert "x" not in main_at(13)[0] and "y" not in main_at(14)[0]
+    f_first = [s["stack"][-1]["locals"] for s in steps if s["stack"][-1]["func"].startswith("f") and s["line"] == 4]
+    assert len(f_first) == 2 and all("r" not in loc and loc["a"]["arg"] for loc in f_first)

@@ -412,6 +412,16 @@ def bitset_bits(vis, st, depth):
     return bits, {"kind": "bitset", "size": n, "truncated": n > len(bits)}
 
 
+# (frame_key, block.start, tên) của biến đã thấy ở một dòng khác dòng khai báo. Biến khai báo
+# đúng dòng sắp chạy (`for (int i = 0; ...)`, `int x = f();`) chưa được gán: giá trị là rác của
+# stack, nên chỉ hiện sau khi chương trình đã đi qua dòng đó trong lần gọi hàm này.
+_BORN = set()
+
+
+def forget_dead_frames(live_keys):
+    _BORN.difference_update({b for b in _BORN if b[0] not in live_keys})
+
+
 def frame_vars(frame):
     out = {}
     try:
@@ -419,6 +429,7 @@ def frame_vars(frame):
     except RuntimeError:
         return out
     cur_line = frame.find_sal().line
+    fkey = frame_key(frame)
     seen = set()
     while block is not None and not block.is_global and not block.is_static:
         for sym in block:
@@ -429,6 +440,11 @@ def frame_vars(frame):
             # chỉ hiện biến đã được khai báo tới dòng hiện tại
             if sym.line and cur_line and sym.line > cur_line and not sym.is_argument:
                 continue
+            born = (fkey, block.start, sym.name)
+            if not sym.is_argument and born not in _BORN:
+                if sym.line == cur_line:
+                    continue
+                _BORN.add(born)
             seen.add(sym.name)
             v, meta = to_json(sym.value(frame))
             out[sym.name] = {"type": clip(sym.type), "value": v, **meta,
@@ -521,6 +537,7 @@ def snapshot(step_no, prev_flat):
     if not frames:
         return None, prev_flat
     inner = frames[-1]
+    forget_dead_frames({frame_key(f) for f in frames})
     depth = max(DEPTH.update(frame_rbp(inner)), len(frames))
     stack = []
     n = len(frames)

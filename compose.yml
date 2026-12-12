@@ -17,6 +17,11 @@ x-api-env: &api-env
   CPVIZ_COOKIE_SECRET: dev-cookie-secret-dev-cookie-secret-0000
   CPVIZ_IP_HASH_SECRET: dev-ip-hash-secret-dev-ip-hash-secret-000
   CPVIZ_TRUSTED_PROXIES: 127.0.0.1/32,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8   # Caddy trong mạng Docker
+  # Máy của bạn: nới giới hạn để thử thoải mái (production: 30 lượt/giờ/trình duyệt)
+  CPVIZ_RUNS_PER_HOUR_BROWSER: "1000"
+  CPVIZ_RUNS_PER_HOUR_IP: "5000"
+  CPVIZ_RUNS_PER_HOUR_IP_HARD: "10000"
+  CPVIZ_SHARES_PER_DAY_BROWSER: "500"
 
 services:
   postgres:

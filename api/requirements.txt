@@ -1,0 +1,11 @@
+# Phụ thuộc chạy API (ghim minor; FastAPI năm 2026 có nhiều bản kèm "Breaking Changes").
+# Python 3.14 trên production (CI chạy 3.14), tối thiểu 3.12.
+fastapi==0.165.*
+pydantic==2.14.*
+starlette==1.10.*
+sqlalchemy[asyncio]==2.1.*
+asyncpg==0.32.*
+alembic==1.20.*
+valkey==6.2.*
+httpx==0.29.*
+uvicorn[standard]==0.56.*

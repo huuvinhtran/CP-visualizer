@@ -24,6 +24,32 @@ from . import _jail_init
 from .limits import Limits, RUN_LIMITS
 
 INIT_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_jail_init.py")
+
+
+def _init_python() -> str:
+    """Trình thông dịch chạy _jail_init.py.
+
+    Sau chroot, tiến trình con chỉ thấy /usr của host (chỉ đọc). Nếu stdlib của trình thông
+    dịch nằm ngoài /usr (vd. /opt/hostedtoolcache của actions/setup-python, hay một Python tự
+    cài ở /opt), mọi module nạp muộn sau chroot sẽ thiếu: Python 3.14 nạp `warnings` muộn nên
+    jail báo setup_error "No module named 'warnings'". Thứ tự: CPVIZ_JAIL_PYTHON, rồi
+    sys.executable nếu stdlib nằm dưới /usr, rồi /usr/bin/python3.
+    """
+    import sysconfig
+
+    env = os.environ.get("CPVIZ_JAIL_PYTHON")
+    if env:
+        return env
+    stdlib = os.path.realpath(sysconfig.get_paths().get("stdlib", ""))
+    if stdlib.startswith("/usr/"):
+        return sys.executable
+    for cand in ("/usr/bin/python3", "/usr/local/bin/python3"):
+        if os.access(cand, os.X_OK):
+            return cand
+    return sys.executable
+
+
+INIT_PYTHON = _init_python()
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 STD_CAP = 64 * 1024  # giữ tối đa 64 KiB stdout/stderr
 
@@ -162,7 +188,7 @@ def run_in_jail(argv: list[str], *, files: dict | None = None, stdin: bytes | No
         with open(cfg_path, "w") as f:
             json.dump(cfg, f)
 
-        proc = subprocess.Popen([sys.executable, "-I", "-S", INIT_SCRIPT, cfg_path],
+        proc = subprocess.Popen([INIT_PYTHON, "-I", "-S", INIT_SCRIPT, cfg_path],
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, start_new_session=True)
         try:

@@ -28,6 +28,7 @@ import signal
 import stat
 import sys
 import time
+import warnings  # noqa: F401  nạp trước chroot: Python 3.14 nạp module này muộn (xem jail._init_python)
 
 libc = ctypes.CDLL(None, use_errno=True)
 

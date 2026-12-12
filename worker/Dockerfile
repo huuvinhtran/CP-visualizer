@@ -4,7 +4,12 @@
 # Tự kiểm tra:          docker run --rm --privileged --cgroupns=private cpviz-worker check
 # Trace một file:       docker run --rm --privileged --cgroupns=private -v "$PWD/samples:/in:ro" \
 #                           cpviz-worker trace /in/segment_tree.cpp --input /in/segment_tree.in
-# Chạy 20 bài test phá hoại bên trong container:
+# Nhận việc từ API (bước 4; máy này chỉ giữ token worker, không giữ khoá DB/AI):
+#                       docker run -d --privileged --cgroupns=private --stop-timeout 45 \
+#                           -e CPVIZ_API_URL=https://api.<tên miền> -e CPVIZ_WORKER_TOKEN=cpvw_... \
+#                           cpviz-worker agent
+#                       (token tạo trên máy API: python -m cpviz_api worker-token create <tên>)
+# Chạy bài test phá hoại bên trong container:
 #                       docker build -f worker/Dockerfile --target test -t cpviz-worker-test .
 #                       docker run --rm --privileged --cgroupns=private cpviz-worker-test
 #

@@ -49,39 +49,62 @@ def strip_comments(code):
     return "".join(out)
 
 
-DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(\(([^)]*)\))?[ \t]*(.*)$", re.M)
+DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(\(([^)\n]*)\))?[ \t]*(.*)$", re.M)
+
+# Code người dùng là dữ liệu không tin cậy (tới 64 KiB) và detect() chạy trên máy API, nên
+# mọi bước phải có chi phí gần tuyến tính. Các giới hạn dưới đây không chạm tới code CP bình
+# thường (vài chục macro, định danh ngắn) nhưng chặn được macro tự nhân bản và ReDoS.
+MAX_OBJ_MACROS = 100
+MAX_FN_MACROS = 50
+MAX_EXPANDED_FACTOR = 4          # code sau khi mở macro không dài quá 4 lần (tối thiểu 64 KiB)
+MAX_WORD_RUN = 48                # định danh/số dài hơn bị cắt khi so khớp
+MAX_BLANK_RUN = 16               # chuỗi dấu cách/tab dài hơn bị rút gọn (giữ nguyên xuống dòng)
+MAX_SPAN = 400                   # [^;]* trong luật chỉ quét tối đa 400 ký tự
 
 
 def expand_macros(code):
     """Mở rộng #define đơn giản (CP hay dùng: rep, pb, fi, se, ll...).
-    Giữ số dòng: dòng #define được thay bằng dòng trống."""
+    Giữ số dòng: dòng #define được thay bằng dòng trống, và thân macro chứa ký tự xuống dòng
+    (vd. `#define endl '\\n'`) được chèn nguyên văn chứ không bị hiểu thành xuống dòng thật."""
     obj, fn = {}, {}
     for m in DEFINE_RE.finditer(code):
         name, has_args, args, body = m.group(1), m.group(2), m.group(3), m.group(4).strip()
         if has_args is not None:
-            fn[name] = ([a.strip() for a in args.split(",") if a.strip()], body)
-        else:
+            if len(fn) < MAX_FN_MACROS:
+                fn[name] = ([a.strip() for a in args.split(",") if a.strip()], body)
+        elif len(obj) < MAX_OBJ_MACROS:
             obj[name] = body
     code = DEFINE_RE.sub("", code)
+    limit = max(64 * 1024, MAX_EXPANDED_FACTOR * len(code))
     for _ in range(3):  # vài vòng cho macro lồng nhau
         for name, body in obj.items():
             if name in ("int",) and body in ("long long", "int64_t"):
                 continue  # #define int long long: không đổi ngữ nghĩa nhận diện
-            code = re.sub(rf"\b{re.escape(name)}\b", body, code)
+            # thay bằng hàm: thân macro là chuỗi thường, không phải mẫu thay thế của re
+            new = re.sub(rf"\b{re.escape(name)}\b", lambda _m, b=body: b, code)
+            if len(new) > limit:
+                return code  # macro tự nhân bản: dừng mở rộng, giữ bản hiện có
+            code = new
         for name, (params, body) in fn.items():
-            code = _expand_fn_macro(code, name, params, body)
+            new = _expand_fn_macro(code, name, params, body, limit)
+            if new is None:
+                return code
+            code = new
     return code
 
 
-def _expand_fn_macro(code, name, params, body):
-    out, i = [], 0
+def _expand_fn_macro(code, name, params, body, limit=None):
+    """Mở rộng một macro có tham số; trả None nếu kết quả vượt `limit` ký tự."""
+    out, i, size = [], 0, 0
     pat = re.compile(rf"\b{re.escape(name)}\s*\(")
+    param_res = [(re.compile(rf"(?<!#)\b{re.escape(p)}\b"), k) for k, p in enumerate(params)]
     while True:
         m = pat.search(code, i)
         if not m:
             out.append(code[i:])
             return "".join(out)
         out.append(code[i:m.start()])
+        size += m.start() - i
         j, depth, args, cur = m.end(), 1, [], []
         while j < len(code) and depth:
             ch = code[j]
@@ -98,10 +121,48 @@ def _expand_fn_macro(code, name, params, body):
             j += 1
         args.append("".join(cur))
         rep = body
-        for p, a in zip(params, args):
-            rep = re.sub(rf"(?<!#)\b{re.escape(p)}\b", a.strip(), rep)
+        for rx, k in param_res:
+            if k < len(args):
+                rep = rx.sub(lambda _m, a=args[k].strip().replace("\n", " "): a, rep)
+        # giữ số dòng: lời gọi macro trải nhiều dòng vẫn chiếm đúng ngần ấy dòng
+        rep += "\n" * code.count("\n", m.start(), min(j + 1, len(code)))
         out.append(rep)
+        size += len(rep)
+        if limit is not None and size > limit:
+            return None
         i = j + 1
+
+
+_WORD_RUN = re.compile(r"\w{%d,}" % (MAX_WORD_RUN + 1))
+_BLANK_RUN = re.compile(r"[ \t\f\v]{%d,}" % (MAX_BLANK_RUN + 1))
+
+
+def clamp_runs(code):
+    """Cắt định danh/số quá dài và rút gọn chuỗi khoảng trắng dài (không đụng xuống dòng).
+
+    Nhiều luật bắt đầu bằng `(\\w+)\\s*...`: trên một định danh dài n ký tự, regex thử mọi điểm
+    bắt đầu và mọi độ dài nên tốn O(n²). Code CP thật không có định danh 48+ ký tự."""
+    code = _WORD_RUN.sub(lambda m: m.group()[:MAX_WORD_RUN], code)
+    return _BLANK_RUN.sub(lambda m: m.group()[:MAX_BLANK_RUN], code)
+
+
+_NEG_CLASS_REPEAT = re.compile(r"(\[\^(?:\\.|[^\]\\])*\])([*+])(\??)")
+_WORDY_START = re.compile(r"^\(*(?:\?:)?(?:\\w|[A-Za-z0-9_])")
+
+
+def harden_pattern(p):
+    """Biến một luật thành dạng có chi phí gần tuyến tính, không đổi ý nghĩa với code thật.
+
+    - `[^;]*` → `[^;]{0,400}`: một câu lệnh dài hơn 400 ký tự giữa hai mốc là không thực tế,
+      còn bản không giới hạn quét tới cuối code ở mỗi điểm bắt đầu (O(n²)).
+    - Luật bắt đầu bằng ký tự chữ/số (`(\\w+)`, `for\\s*`, `dp`...) chỉ được khớp ở đầu một từ
+      (`(?<!\\w)`): khớp từ giữa định danh vừa tốn O(n²) vừa là khớp sai (`xa = a * a`).
+    """
+    p = _NEG_CLASS_REPEAT.sub(
+        lambda m: m.group(1) + ("{0,%d}" if m.group(2) == "*" else "{1,%d}") % MAX_SPAN + m.group(3), p)
+    if _WORDY_START.match(p):
+        p = r"(?<!\w)(?:" + p + ")"
+    return p
 
 
 # ------------------------------------------------------------------- luật
@@ -563,7 +624,7 @@ RULES = [
 
 LEVEL_ORDER = {"L1": 1, "L2": 2, "L3": 3, "L4": 4, "L5": 5}
 
-COMPILED = [(rid, name, group, level, th, [(re.compile(p), w) for p, w in sig], ref, req)
+COMPILED = [(rid, name, group, level, th, [(re.compile(harden_pattern(p)), w) for p, w in sig], ref, req)
             for rid, name, group, level, th, sig, ref, req in RULES]
 
 # Kỹ thuật "chung chung" bị ẩn khi đã có kỹ thuật cụ thể hơn
@@ -650,29 +711,68 @@ def loop_nesting(code):
     return best
 
 
-FUNC_DEF = re.compile(r"(?:^|\n)[ \t]*(?:template\s*<[^>]*>\s*)?(?:[\w:<>,\*&\s]+?)\b(\w+)\s*\(([^;{}()]|\([^()]*\))*\)\s*(?:const\s*)?\{")
+# Định nghĩa hàm: `<kiểu trả về> tên(tham số) [const] {`, phần kiểu bắt đầu từ đầu một dòng
+# (có thể trải nhiều dòng, có thể có `template<...>` phía trước). Trước đây là một regex duy
+# nhất có hai lượng từ chồng lấn (`[\w\s...]+?` rồi `\b(\w+)`): O(n²) trên một định danh hay
+# một dòng dấu cách dài (64 KiB dấu cách mất ~1 phút). Giờ tách thành các bước tuyến tính.
+_FUNC_NAME = re.compile(r"\b([A-Za-z_]\w*)\s*(?=\()")
+_PARAMS_THEN_BODY = re.compile(r"\((?:[^;{}()]|\([^;{}()]{0,400}\)){0,400}\)\s*(?:const\s*)?\{")
+_TEMPLATE_HEADER = re.compile(r"\btemplate\s*<[^>]{0,400}>")
+_TYPE_RUN = re.compile(r"[\w:<>,*&\s]+")
+_NOT_FUNCTIONS = {"if", "for", "while", "switch", "main", "operator", "return", "catch", "sizeof"}
+MAX_FUNCTION_DEFS = 2000
+
+
+def _function_bodies(code):
+    """[(tên, vị trí '{', vị trí '}' khớp hoặc len(code))] của các định nghĩa hàm."""
+    shadow = _TEMPLATE_HEADER.sub(lambda m: " " * len(m.group()), code)  # cùng độ dài với code
+    run_starts, run_ends = [], []
+    for m in _TYPE_RUN.finditer(shadow):
+        run_starts.append(m.start())
+        run_ends.append(m.end())
+    newlines = [m.start() for m in re.finditer("\n", shadow)]
+    close_of, stack = {}, []
+    for m in re.finditer(r"[{}]", code):
+        if m.group() == "{":
+            stack.append(m.start())
+        elif stack:
+            close_of[stack.pop()] = m.start()
+    out = []
+    for m in _FUNC_NAME.finditer(code):
+        name, start = m.group(1), m.start()
+        if name in _NOT_FUNCTIONS:
+            continue
+        # phần trước tên (tới đầu dòng) phải toàn ký tự của kiểu: `int `, `vector<int> `,
+        # `long long\n`, `static inline T& `... Tên là ký tự của kiểu nên nằm trong một run.
+        k = bisect.bisect_right(run_starts, start) - 1
+        if k < 0 or run_ends[k] <= start:
+            continue
+        rs = run_starts[k]
+        if rs == 0:
+            line_start = 0
+        else:
+            j = bisect.bisect_left(newlines, rs)
+            if j >= len(newlines) or newlines[j] >= start:
+                continue  # không có đầu dòng nào giữa phần kiểu và tên (vd. `x = f(a)`)
+            line_start = newlines[j] + 1
+        if start - line_start < 1:
+            continue
+        p = _PARAMS_THEN_BODY.match(code, m.end())
+        if not p:
+            continue
+        open_pos = p.end() - 1
+        out.append((name, open_pos, close_of.get(open_pos, len(code))))
+        if len(out) >= MAX_FUNCTION_DEFS:
+            break
+    return out
 
 
 def recursive_functions(code):
-    found = []
-    for m in FUNC_DEF.finditer(code):
-        name = m.group(1)
-        if name in ("if", "for", "while", "switch", "main", "operator", "return"):
-            continue
-        start = m.end() - 1
-        depth, k = 0, start
-        while k < len(code):
-            if code[k] == "{":
-                depth += 1
-            elif code[k] == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-            k += 1
-        body = code[start + 1:k]
-        if re.search(rf"\b{re.escape(name)}\s*\(", body):
-            found.append(name)
-    return sorted(set(found))
+    found = set()
+    for name, open_pos, close_pos in _function_bodies(code):
+        if name not in found and re.search(rf"\b{re.escape(name)}\s*\(", code[open_pos + 1:close_pos]):
+            found.add(name)
+    return sorted(found)
 
 
 LOG_SOURCES = {
@@ -755,7 +855,7 @@ def estimate_complexity(code, found_ids, primary_ids=None):
 
 
 def detect(code):
-    clean = expand_macros(strip_comments(code))
+    clean = clamp_runs(expand_macros(strip_comments(code)))
     starts = [m.end() for m in re.finditer("\n", clean)]
     raw_lines = code.split("\n")
     results = {}

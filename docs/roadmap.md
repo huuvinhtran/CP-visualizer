@@ -8,7 +8,7 @@ Bản trực quan: Whiteboard "Lộ trình CP Visualizer thành app thật"
 | 1 | Chốt phạm vi MVP | Chỉ C++, ≤ 3.000 bước, chưa đăng nhập, có link chia sẻ | Đã chốt |
 | 2 | Đóng gói engine | Package `trace(code, stdin)`, `detect(code)`; JSON Schema cho `trace.json` có số phiên bản; test hồi quy trên CI | Xong (`engine/`), chờ review PR |
 | 3 | Sandbox worker | Không mạng, không root, giới hạn CPU/RAM/tiến trình; gdb chạy được bên trong; chịu được code phá hoại | Xong (`sandbox/`), đã chạy trong Docker cgroup v1 + v2, đã ghép engine thật |
-| 4 | API + hàng đợi | FastAPI + Redis; `POST /runs` trả mã job; cache theo hash(code + input); rate limit theo IP; Postgres lưu run và link chia sẻ | |
+| 4 | API + hàng đợi | FastAPI; hàng đợi Postgres (worker nhận việc qua HTTPS, không chạm DB); `POST /runs` trả mã lượt; SSE; cache theo hash(code + input + chuẩn + engine); rate limit theo trình duyệt + IP; link chia sẻ có mã xoá | Xong (`api/`, agent trong `sandbox/`), chờ review PR |
 | 5 | Frontend | Next.js + Monaco; viewer đọc `trace.json`; màn hình riêng cho lỗi biên dịch, crash, quá thời gian, quá số bước | |
 | 6 | AI giải thích | LLM chỉ nhận code + nhãn + trace tóm tắt, chỉ trích dòng code có thật; cache, giới hạn lượt; comment trong code là dữ liệu, không phải lệnh | |
 | 7 | Deploy | 1 VPS + docker compose, Caddy HTTPS, Sentry, backup DB; worker đặt trên máy riêng | |
@@ -20,8 +20,11 @@ Bản trực quan: Whiteboard "Lộ trình CP Visualizer thành app thật"
 Trình duyệt (Monaco + viewer)
    │ code + stdin
    ▼
-API (FastAPI, rate limit, cache) ──► Hàng đợi (Redis) ──► Worker sandbox (g++ + gdb tracer, không mạng)
-                                                              │ trace.json + nhãn (không tin cậy)
-                                                              ▼
-                                       Kiểm tra schema, lưu Postgres ──► LLM giải thích (neo vào trace)
+API (FastAPI, rate limit Valkey, cache, nhận diện kỹ thuật) ──► Hàng đợi (bảng runs trong Postgres)
+   ▲  │ trace gzip, SSE trạng thái, link chia sẻ                    │ lease qua HTTPS (token worker)
+   │  ▼                                                              ▼
+Kiểm tra trace (validate_trace), lưu Postgres ◄── kết quả ── Worker agent → jail (g++ + gdb tracer, không mạng)
+   │                                                     (không tin cậy)
+   ▼
+LLM giải thích (bước 6, neo vào trace)
 ```

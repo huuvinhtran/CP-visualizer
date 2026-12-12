@@ -43,9 +43,17 @@ số dòng được nhắc tới bấm được.
 **Thử độc lập:** chọn đoạn bước, bấm, thấy giải thích chỉ nói về các dòng chạy trong đoạn.
 
 **Kịch bản nghiệm thu:**
-1. **Cho** đang ở bước k, **khi** bấm Giải thích đoạn này, **thì** đoạn mặc định là khung gọi
-   hàm chứa bước k [CẦN LÀM RÕ: hay một cửa sổ cố định ±30 bước].
-2. Giá trị biến được nhắc tới phải khớp trace ở đúng bước đó (kiểm tra tự động như US1.4).
+1. **Cho** đang ở bước k, **khi** bấm Giải thích đoạn này, **thì** người học chọn một trong hai
+   phạm vi (chủ dự án chốt 2026-12-12):
+   - **Chỉ hàm này** (mặc định): lần gọi hàm chứa bước k, từ lúc vào tới lúc trả về.
+   - **Hàm này và các thành phần liên kết**: thêm các thành phần gắn với lần gọi đó.
+2. **Cho** lần gọi hàm chứa bước k không có thành phần liên kết nào, **thì** lựa chọn không hiện
+   ra và app giải thích theo phạm vi "Chỉ hàm này".
+3. Giá trị biến được nhắc tới phải khớp trace ở đúng bước đó (kiểm tra tự động như US1.4).
+
+"Thành phần liên kết" của một lần gọi hàm, đề xuất để chủ dự án xác nhận: các lần gọi hàm con
+bên trong nó (kể cả đệ quy), và các biến toàn cục hoặc cấu trúc dữ liệu (mảng, `vector`, cây
+segment tree, DSU…) mà lần gọi đó đọc hoặc ghi, lấy từ trace thật chứ không đoán.
 
 ### US3: Phản hồi và báo cáo (P2)
 

@@ -39,8 +39,9 @@
 
 ## Giai đoạn 4: US2, giải thích đoạn bước
 
-- [ ] T040 [US2] `step_from`/`step_to` trong router + summarize theo đoạn
-- [ ] T041 [US2] Nút "Giải thích đoạn này" trong viewer, e2e
+- [ ] T040 [US2] `step_from`/`step_to` + `scope` (`frame` | `frame_linked`) trong router; summarize theo đoạn
+- [ ] T041 [US2] Tìm thành phần liên kết của một lần gọi hàm từ trace (hàm con, biến toàn cục/cấu trúc dữ liệu được đọc/ghi) + test
+- [ ] T042 [US2] Nút "Giải thích đoạn này" trong viewer với lựa chọn phạm vi, ẩn lựa chọn khi không có thành phần liên kết; e2e
 
 ## Giai đoạn 5: Bộ chấm và hoàn thiện
 

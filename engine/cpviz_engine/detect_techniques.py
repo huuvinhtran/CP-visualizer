@@ -200,6 +200,8 @@ RULES = [
         (r"while\s*\(\s*(\w+)\s*<\s*(\w+)\s*\)[\s\S]{0,300}?\b\2\s*--[\s\S]{0,200}?\b\1\s*\+\+", 4),
         (r"for\s*\([^)]*\)\s*\{?[^{}]{0,120}?while\s*\(\s*(\w+)\s*<[^)]*\)\s*\{?\s*[^{};]*;?\s*\1\s*\+\+", 4),
         (r"while\s*\(\s*(\w+)\s*<\s*\w+\s*&&[^)]*\)\s*\1\s*\+\+", 4),
+        (r"for\s*\([^)]*\)\s*\{[^{}]{0,200}?while\s*\([^)]*\)\s*\{?[^{}]{0,120}?\w+\s*\[\s*(\w+)\s*\][^{};]{0,40};\s*\1\s*\+\+", 4),
+        (r"for\s*\([^)]*\)\s*\{[^{}]{0,200}?while\s*\([^)]*\)\s*\{?[^{}]{0,80}?-=\s*\w+\s*\[\s*\w+\s*\+\+\s*\]", 4),
     ], "USACO Silver: Two Pointers", None),
     ("coord_compress", "Nén toạ độ", "A. Nền tảng", "L2", 3, [
         (r"\bunique\s*\(", 2),
@@ -297,8 +299,9 @@ RULES = [
         (r"\b(push|push_?down|pushdown|down|propagate|apply|spread)\s*\(", 1),
     ], "USACO Platinum: Range Update Range Query", "segment_tree"),
     ("sparse_table", "Sparse table", "B. Cấu trúc dữ liệu", "L3", 3, [
-        (r"(\w+)\s*\[\s*(\w+)\s*\]\s*\[\s*(\w+)\s*\]\s*=\s*(min|max|__gcd|gcd)\s*\(\s*\1\s*\[\s*\2\s*-\s*1\s*\]\s*\[\s*\3\s*\]", 3),
-        (r"(\w+)\s*\[\s*(\w+)\s*\]\s*\[\s*(\w+)\s*\]\s*=\s*(min|max|__gcd|gcd)\s*\(\s*\1\s*\[\s*\2\s*\]\s*\[\s*\3\s*-\s*1\s*\]", 3),
+        # Đối số thứ hai phải nhảy 2^(k-1) ô: không có thì là DP lưới/LCS (dp[i][j] = max(dp[i-1][j], …)).
+        (r"(\w+)\s*\[\s*(\w+)\s*\]\s*\[\s*(\w+)\s*\]\s*=\s*(min|max|__gcd|gcd)\s*\(\s*\1\s*\[\s*\2\s*-\s*1\s*\]\s*\[\s*\3\s*\]\s*,\s*\1\s*\[\s*\2\s*-\s*1\s*\]\s*\[[^\]\n]*<<", 3),
+        (r"(\w+)\s*\[\s*(\w+)\s*\]\s*\[\s*(\w+)\s*\]\s*=\s*(min|max|__gcd|gcd)\s*\(\s*\1\s*\[\s*\2\s*\]\s*\[\s*\3\s*-\s*1\s*\]\s*,\s*\1\s*\[[^\]\n]*<<[^\]\n]*\]\s*\[\s*\3\s*-\s*1\s*\]", 3),
         (r"\b__lg\s*\(|\blog2\s*\(|\blg\s*\[", 1),
         (r"1\s*<<\s*\(\s*\w+\s*-\s*1\s*\)", 1),
     ], "cp-algorithms: Sparse Table", None),
@@ -325,7 +328,7 @@ RULES = [
         (r"\b\w+\s*\[\s*\w+\s*\]\s*\[\s*\w+(\s*\[\s*\w+\s*\])?\s*-\s*'a'\s*\]", 3),
         (r"\b(int|long long)\s+\w+\s*\[\s*\w+\s*\]\s*\[\s*26\s*\]", 2),
         (r"\bstruct\s+(Trie|TrieNode|Node)\b[^{]*\{[^}]*\[\s*26\s*\]", 3),
-        (r"\b(\w+)\s*\[\s*\w+\s*\]\s*\[\s*(c|ch|x|b|bit|d)\s*\]\s*=\s*\+\+\s*\w+", 2),
+        (r"\b(\w+)\s*\[\s*\w+\s*\]\s*\[\s*(c|ch|x|b|bit|d)\s*\]\s*=\s*(\+\+\s*\w+|\w+\s*\+\+)", 2),
     ], "USACO Gold: Tries", None),
 
     # --- DP
@@ -337,8 +340,9 @@ RULES = [
     ], "cp-algorithms: Introduction to Dynamic Programming", None),
     ("memoization", "Đệ quy có nhớ (memoization)", "C. Quy hoạch động", "L3", 3, [
         (r"if\s*\(\s*(\w+)\s*(\[[^\]]*\]\s*)+(!=\s*-1|>=\s*0|!=\s*INF)\s*\)\s*return\b", 3),
+        (r"if\s*\(\s*(\w+)\s*(\[[^\]]*\]\s*)+(!=\s*0\s*)?\)\s*return\s+\1\s*\[", 3),
         (r"if\s*\(\s*(vis|done|calc|seen)\w*\s*(\[[^\]]*\]\s*)+\)\s*return\b", 3),
-        (r"\bauto\s*&\s*(res|ans|ret|r)\s*=\s*(dp|memo|f)\s*\[", 2),
+        (r"\b(auto|int|long\s+long|ll)\s*&\s*(res|ans|ret|r)\s*=\s*(dp|memo|f)\s*\[", 2),
         (r"memset\s*\(\s*\w+\s*,\s*-1", 1),
     ], "USACO Gold: Introduction to DP", None),
     ("knapsack", "Knapsack (cái túi)", "C. Quy hoạch động", "L3", 4, [
@@ -369,7 +373,7 @@ RULES = [
     ("digit_dp", "Digit DP", "C. Quy hoạch động", "L3", 4, [
         (r"\b(tight|limit|lim|smaller|isLess|is_tight|bound)\b", 2),
         (r"\b(dp|memo)\s*\[\s*(pos|idx|i|p)\s*\]", 1),
-        (r"\bto_string\s*\(|\bdigits?\s*\[|\bnum\s*\[\s*pos", 1),
+        (r"\bto_string\s*\(|\bdigits?\s*\[|\bnum\s*\[\s*pos|\b\w+\s*\[\s*(pos|idx)\s*\]\s*-\s*'0'", 1),
     ], "USACO Gold: Digit DP", "dp"),
     ("bitmask_dp", "DP bitmask", "C. Quy hoạch động", "L3", 3, [
         (r"\b\w+\s*\[\s*(1\s*<<\s*\w+|\(\s*1\s*<<\s*\w+\s*\))\s*\]", 3),
@@ -393,6 +397,8 @@ RULES = [
     ("matrix_expo", "Luỹ thừa ma trận", "F. Toán", "L4", 3, [
         (r"\bstruct\s+(Matrix|Mat|matrix|mat|Mtx)\b", 2),
         (r"\b(Matrix|Mat|matrix|mat|Mtx)\s+operator\s*\*", 2),
+        (r"\b(typedef\s+vector\s*<\s*vector\s*<[^;]*>\s*>\s*(Matrix|Mat|matrix|mat|Mtx)\b|using\s+(Matrix|Mat|matrix|mat|Mtx)\s*=\s*vector\s*<\s*vector)", 2),
+        (r"\w+\s*\[\s*i\s*\]\s*\[\s*k\s*\]\s*\*\s*\w+\s*\[\s*k\s*\]\s*\[\s*j\s*\]", 1),
         (r"\b(mat_?mul|matmul|multiply|mul)\s*\(", 1),
         (r"\b(mat_?pow|matpow|mpow|power)\s*\(", 1),
     ], "USACO Platinum: Matrix Exponentiation", None),
@@ -451,7 +457,8 @@ RULES = [
         (r"\b(mst|MST|total_?weight|cost)\s*\+=", 1),
     ], "cp-algorithms: Minimum Spanning Tree - Kruskal with DSU", "dsu"),
     ("prim", "Cây khung nhỏ nhất — Prim", "D. Đồ thị", "L3", 4, [
-        (r"\b(in_mst|inMST|inTree|in_tree|taken)\s*\[", 3),
+        (r"\b(in_mst|inMST|inTree|in_tree|inmst)\s*\[", 4),
+        (r"\btaken\s*\[", 3),
         (r"\b(key|min_e|minw|mn)\s*\[", 1),
     ], "cp-algorithms: Minimum Spanning Tree - Prim's Algorithm", "priority_queue"),
     ("tarjan_lowlink", "Tarjan low-link (DFS tree)", "D. Đồ thị", "L4", 3, [
@@ -612,7 +619,7 @@ RULES = [
         (r"\.x\s*\*\s*\w+\.y\s*-\s*\w+\.y\s*\*\s*\w+\.x", 2),
     ], "cp-algorithms: Basic Geometry", None),
     ("convex_hull", "Bao lồi", "H. Hình học", "L4", 4, [
-        (r"while\s*\([^)]*(size\(\)|\w+)\s*>=\s*2\s*&&[^)]*(cross|ccw|orient|crs|area2)\s*\(", 3),
+        (r"while\s*\([^;{]{0,40}?(size\(\)|\w+)\s*(>=\s*(\w+\s*\+\s*)?2|>\s*(\w+\s*\+\s*)?1)\s*&&[^;{]{0,80}?(cross|ccw|orient|crs|area2)\s*\(", 3),
         (r"\b(convex_hull|convexHull|hull|ConvexHull)\b", 2),
         (r"\bsort\s*\(\s*\w+\.begin", 1),
     ], "cp-algorithms: Convex hull construction", "cross_product"),

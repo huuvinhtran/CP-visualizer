@@ -13,13 +13,16 @@ export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) ===
 
 export type VarPath = { scope: "g"; name: string } | { scope: "l"; frame: number; name: string };
 
-/** Giá trị của biến ở bước trước (undefined nếu frame đã khác hàm hoặc chưa tồn tại). */
+/** Giá trị của biến ở bước trước (undefined nếu frame đã khác hàm hoặc chưa tồn tại).
+ *  So frame theo độ sâu tuyệt đối: stack sâu chỉ giữ 40 frame trong cùng nên chỉ số trong
+ *  stack dịch đi mỗi lần gọi đệ quy. */
 export function prevValue(steps: Step[], cur: number, p: VarPath): Json | undefined {
   if (cur <= 0) return undefined;
   const prev = steps[cur - 1];
   const now = steps[cur];
   if (p.scope === "g") return prev.globals[p.name]?.value;
-  const pf = prev.stack[p.frame];
+  const absDepth = now.depth - now.stack.length + p.frame;
+  const pf = prev.stack[absDepth - (prev.depth - prev.stack.length)];
   const nf = now.stack[p.frame];
   if (!pf || !nf || pf.func !== nf.func) return undefined;
   return pf.locals[p.name]?.value;

@@ -536,14 +536,26 @@ def snapshot(step_no, prev_flat):
     for sym in global_syms(inner):
         v, meta = to_json(sym.value(), zero_trim=True)
         globs[sym.name] = {"type": clip(sym.type), "value": v, **meta}
-    # đánh dấu biến thay đổi so với bước trước
+    # So sánh theo độ sâu tuyệt đối của frame: khi stack bị cắt còn MAX_FRAMES frame trong cùng,
+    # chỉ số i dịch đi mỗi lần gọi đệ quy, so theo i thì mọi frame đều bị coi là "vừa đổi".
+    # changed vẫn ghi theo chỉ số i trong stack của bước này (định dạng trace v1).
+    # Frame ngoài vừa lọt vào cửa sổ 40 frame (không có ở bước trước) cũng không tính là đổi.
     flat = {}
+    out_key = {}
+    fresh_ok = set()
+    base = depth - n
     for i, fr in enumerate(stack):
         for k, v in fr["locals"].items():
-            flat[f"{i}:{fr['func']}:{k}"] = json.dumps(v["value"], sort_keys=True)
+            key = f"{base + i}:{fr['func']}:{k}"
+            flat[key] = json.dumps(v["value"], sort_keys=True)
+            out_key[key] = f"{i}:{fr['func']}:{k}"
+            if i == n - 1 or not stack_truncated:
+                fresh_ok.add(key)
     for k, v in globs.items():
         flat[f"g:{k}"] = json.dumps(v["value"], sort_keys=True)
-    changed = [k for k, v in flat.items() if prev_flat.get(k) != v]
+        fresh_ok.add(f"g:{k}")
+    changed = [out_key.get(k, k) for k, v in flat.items()
+               if (k in prev_flat and prev_flat[k] != v) or (k not in prev_flat and k in fresh_ok)]
     snap = {
         "step": step_no,
         "line": inner.find_sal().line,

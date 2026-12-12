@@ -64,7 +64,7 @@
   "ctl.call_mark": "Call to {func}() at step {step}",
   "aria.step": "Step {step}, line {line}, function {func}",
   "stack.line": "line {line}",
-  "stack.elided": "(variables of middle frames in a deep stack are hidden)",
+  "stack.elided_group": "… {count} frames in between (variables hidden): {funcs}",
   "stack.truncated": "Stack too deep: only the 40 innermost frames are shown.",
   "vars.none": "(none)",
   "vars.prev_change": "Previous change of {name}",

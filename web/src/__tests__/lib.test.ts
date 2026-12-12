@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "vitest";
-import { callMarks, findChange, findLine, fmt, parseStepParam, semanticHints } from "../lib/trace";
+import { callMarks, findChange, findLine, fmt, parseStepParam, prevValue, semanticHints } from "../lib/trace";
 import { parseGccErrors, signalOf } from "../lib/diagnostics";
 import type { Step } from "../lib/types";
 
@@ -83,4 +83,15 @@ test("fmt hiện struct và mảng lồng dễ đọc, không phải JSON thô",
   expect(fmt({ u: 2, v: 3, w: "1" })).toBe("{u: 2, v: 3, w: 1}");
   expect(fmt([1, [2, 3], null, true])).toBe("[1, [2, 3], null, true]");
   expect(fmt([{ x: 1 }])).toBe("[{x: 1}]");
+});
+
+describe("prevValue khi stack sâu bị cắt còn cửa sổ frame trong cùng", () => {
+  const fr = (n: number) => ({ func: "f", line: 3, locals: { n: { type: "int", value: n, kind: "scalar" } } });
+  const deep = (i: number, depth: number, ns: number[]): Step => ({ step: i, line: 3, func: "f", depth, stack: ns.map(fr), globals: {}, changed: [], stack_truncated: true }) as Step;
+  it("so frame theo độ sâu tuyệt đối, không theo chỉ số trong stack", () => {
+    const steps = [deep(0, 50, [10, 11, 12]), deep(1, 51, [11, 12, 13])];
+    expect(prevValue(steps, 1, { scope: "l", frame: 0, name: "n" })).toBe(11);
+    expect(prevValue(steps, 1, { scope: "l", frame: 1, name: "n" })).toBe(12);
+    expect(prevValue(steps, 1, { scope: "l", frame: 2, name: "n" })).toBeUndefined();
+  });
 });

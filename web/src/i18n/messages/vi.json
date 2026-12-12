@@ -64,7 +64,7 @@
   "ctl.call_mark": "Gọi {func}() ở bước {step}",
   "aria.step": "Bước {step}, dòng {line}, hàm {func}",
   "stack.line": "dòng {line}",
-  "stack.elided": "(ẩn biến của frame ở giữa stack sâu)",
+  "stack.elided_group": "… {count} frame ở giữa (không hiện biến): {funcs}",
   "stack.truncated": "Stack quá sâu: chỉ hiện 40 frame trong cùng.",
   "vars.none": "(không có)",
   "vars.prev_change": "Lần đổi trước của {name}",

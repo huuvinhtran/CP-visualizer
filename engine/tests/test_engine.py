@@ -179,3 +179,13 @@ def test_bitset_keeps_positions_and_std_array_is_an_array():
     assert last["globals"]["g"]["value"] == [9, 8, 7, 6]
     big = last["globals"]["big"]
     assert big["size"] == 100000 and big["truncated"] and big["value"][3] == 1
+
+
+def test_deep_recursion_only_marks_frames_that_changed():
+    # stack bị cắt còn 40 frame: biến của frame ngoài không đổi thì không được đánh dấu "vừa đổi"
+    t, _ = run_case("deep_dfs.cpp")
+    deep = [s for s in t["steps"] if s.get("stack_truncated") and s["func"] == "dfs"]
+    assert deep
+    for s in deep:
+        inner = len(s["stack"]) - 1
+        assert all(int(ref.split(":")[0]) >= inner - 1 for ref in s["changed"] if not ref.startswith("g:")), s["changed"]

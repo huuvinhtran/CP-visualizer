@@ -1,0 +1,100 @@
+# Chạy TOÀN BỘ app trên một máy để dùng thử: Postgres + Valkey + API + worker + frontend.
+# Hướng dẫn: docs/chay-thu.md. Tóm tắt:
+#
+#   docker compose up -d --build        # lần đầu mất vài phút để dựng ảnh
+#   mở http://localhost:8080
+#   docker compose down                 # dừng (giữ dữ liệu); thêm -v để xoá sạch dữ liệu
+#
+# KHÔNG dùng cho production: bí mật ở đây là giá trị dev, worker chạy cùng máy với API
+# (production đặt worker trên máy riêng, bước 7).
+name: cpviz
+
+x-api-env: &api-env
+  CPVIZ_ENV: development
+  CPVIZ_DATABASE_URL: postgresql+asyncpg://postgres:dev@postgres:5432/cpviz
+  CPVIZ_VALKEY_URL: redis://valkey:6379/0
+  CPVIZ_COOKIE_SECURE: "0"                 # chạy http://localhost
+  CPVIZ_COOKIE_SECRET: dev-cookie-secret-dev-cookie-secret-0000
+  CPVIZ_IP_HASH_SECRET: dev-ip-hash-secret-dev-ip-hash-secret-000
+  CPVIZ_TRUSTED_PROXIES: 127.0.0.1/32,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8   # Caddy trong mạng Docker
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: cpviz
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:9.1
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  # Chạy một lần mỗi lần `up`: tạo/cập nhật bảng, cấp token mới cho worker (ghi vào volume riêng).
+  setup:
+    image: cpviz-api:local
+    build: {context: ., dockerfile: api/Dockerfile}
+    user: root
+    environment: *api-env
+    command:
+      - sh
+      - -c
+      - >-
+        python -m cpviz_api migrate &&
+        python -m cpviz_api worker-token create "local-$$(date +%s)" | head -n1 > /secrets/worker-token.tmp &&
+        mv /secrets/worker-token.tmp /secrets/worker-token && echo "setup xong"
+    volumes: [secrets:/secrets]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    image: cpviz-api:local
+    build: {context: ., dockerfile: api/Dockerfile}
+    environment: *api-env
+    ports: ["127.0.0.1:8000:8000"]       # chỉ để xem /api/docs; trình duyệt đi qua cổng 8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"]
+      interval: 3s
+      retries: 30
+    depends_on:
+      setup: {condition: service_completed_successfully}
+      valkey: {condition: service_healthy}
+    restart: unless-stopped
+
+  worker:
+    image: cpviz-worker:local
+    build: {context: ., dockerfile: worker/Dockerfile, target: worker}
+    command: ["agent"]
+    privileged: true                     # jail cần namespace/mount/cgroup (xem worker/Dockerfile)
+    cgroup: private
+    stop_grace_period: 45s
+    environment:
+      CPVIZ_API_URL: http://api:8000
+      CPVIZ_ALLOW_HTTP: "1"              # chỉ cho máy dev; production bắt buộc https://
+      CPVIZ_WORKER_TOKEN_FILE: /secrets/worker-token
+      CPVIZ_SLOTS: "2"
+    volumes: [secrets:/secrets:ro]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+      api: {condition: service_healthy}
+    restart: unless-stopped
+
+  web:
+    image: cpviz-web:local
+    build: {context: ., dockerfile: web/Dockerfile}
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  secrets:

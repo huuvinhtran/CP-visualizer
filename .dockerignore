@@ -1,0 +1,10 @@
+# Không đưa vào context khi dựng ảnh Docker (nhanh hơn, ảnh không lẫn file máy dev)
+.git
+**/node_modules
+web/dist
+web/test-results
+**/__pycache__
+**/.pytest_cache
+out
+.env
+secrets

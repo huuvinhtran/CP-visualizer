@@ -4,13 +4,11 @@
   "nav.terms": "Điều khoản",
   "nav.privacy": "Quyền riêng tư",
   "footer.shortcuts": "Phím tắt: ←/→ bước · Space chạy/dừng · −/+ tốc độ · Home/End · PageUp/PageDown ±10 · F10 bước qua · Shift+F11 ra khỏi hàm · Ctrl+Enter chạy code",
-
   "home.title": "Xem code của bạn chạy từng bước",
   "home.body": "Dán lời giải C++ (kiểu bài thi lập trình), nhập input rồi bấm Chạy. App chạy code thật trong môi trường cách ly, ghi lại từng bước và vẽ lại trạng thái: biến, mảng, call stack, cây segment tree, rừng DSU...",
   "home.tip1": "Chọn một ví dụ có sẵn ở menu \"Ví dụ\" để thử ngay.",
   "home.tip2": "Input nhỏ cho dễ xem: tối đa 3.000 bước và 10 giây chạy.",
   "home.tip3": "Bấm vào một dòng code để chạy tới lần thực thi kế tiếp của dòng đó.",
-
   "editor.examples": "Ví dụ…",
   "editor.std": "Chuẩn C++",
   "editor.run": "▶ Chạy",
@@ -22,7 +20,6 @@
   "editor.aria": "Trình soạn code C++",
   "editor.collapse": "Thu gọn editor để xem rộng hơn",
   "editor.expand": "Mở lại editor",
-
   "panel.editor": "Code C++",
   "panel.stdin": "Input (stdin)",
   "panel.code": "Code",
@@ -31,26 +28,21 @@
   "panel.globals": "Biến toàn cục",
   "panel.io": "Vào / ra",
   "panel.semantic": "Cấu trúc dữ liệu (theo ngữ nghĩa)",
-
   "tab.code": "Code",
   "tab.viz": "Hình",
   "tab.io": "Vào/ra",
-
   "status.submitting": "Đang gửi code…",
   "status.queued": "Đang xếp hàng…",
   "status.queued_pos": "Đang xếp hàng: còn {pos} lượt phía trước…",
   "status.running": "Đang biên dịch và chạy từng bước…",
   "status.loading_trace": "Đang tải kết quả…",
   "status.loading_share": "Đang mở link chia sẻ…",
-
   "viewer.lineinfo": "dòng {line} · {func}()",
   "viewer.no_steps": "Không có bước nào để xem.",
   "viewer.predict_hint": "Chế độ đoán: bấm vào dòng bạn nghĩ sẽ chạy tiếp theo.",
-
   "code.aria": "Code đang chạy, từng dòng",
   "code.line_title": "Dòng {n}: chạy {hits} lần. Bấm để chạy tới lần kế tiếp.",
   "code.never_ran": "Dòng này không được chạy (hoặc không phải câu lệnh)",
-
   "ctl.toolbar": "Điều khiển bước",
   "ctl.first": "Về bước đầu (Home)",
   "ctl.last": "Tới bước cuối (End)",
@@ -70,38 +62,30 @@
   "ctl.score": "đoán đúng {correct}/{guesses}",
   "ctl.slider": "Thanh tua các bước",
   "ctl.call_mark": "Gọi {func}() ở bước {step}",
-
   "aria.step": "Bước {step}, dòng {line}, hàm {func}",
-
   "stack.line": "dòng {line}",
   "stack.elided": "(ẩn biến của frame ở giữa stack sâu)",
   "stack.truncated": "Stack quá sâu: chỉ hiện 40 frame trong cùng.",
-
   "vars.none": "(không có)",
   "vars.prev_change": "Lần đổi trước của {name}",
   "vars.next_change": "Lần đổi kế tiếp của {name}",
-
   "value.empty": "(rỗng)",
   "value.more": "… ({total} phần tử)",
   "value.array_rest_zero": "(mảng {size} phần tử, phần còn lại = 0)",
   "value.uninit_hint": "Chưa khởi tạo hoặc không đọc được",
-
   "io.stdin": "stdin",
   "io.stdout": "stdout (tới bước này)",
   "io.empty": "(trống)",
-
   "sem.segtree": "Segment tree {name}[] vẽ thành cây: nút i có con 2i và 2i+1, nhãn [l,r] là đoạn nút phụ trách. Viền xanh: nút đang xét (id = {id}); viền cam: đường đi trên call stack; nền vàng: vừa thay đổi.",
   "sem.dsu": "DSU {name}[] vẽ thành rừng: mỗi cây là một tập, gốc là đại diện. Nền vàng: vừa đổi cha (nén đường hoặc hợp nhất).",
   "sem.fenwick": "Fenwick {name}[]: ô i lưu tổng đoạn [i − (i & −i) + 1 .. i]. Viền xanh: ô đang xét.",
   "sem.empty": "Chưa có giá trị.",
-
   "tech.complexity": "Độ phức tạp ước lượng:",
   "tech.max_level": "mức cao nhất {level}",
   "tech.none": "Chưa nhận diện được kỹ thuật đặc trưng.",
   "tech.timeout": "Nhận diện kỹ thuật quá thời gian, bỏ qua.",
   "tech.title": "{group}\nTham khảo: {ref}\nDòng: {lines}",
   "tech.report": "Báo nhãn này sai",
-
   "result.compile_error": "Lỗi dịch (CE)",
   "result.runtime_error": "Lỗi khi chạy (RE)",
   "result.runtime_error_line": "Lỗi khi chạy (RE) ở dòng {line}",
@@ -125,7 +109,6 @@
   "result.system_error": "Lỗi hệ thống ({status})",
   "result.system_body": "Lỗi này không phải do code của bạn. Hãy thử chạy lại sau ít phút.",
   "result.stdout_truncated": "Output quá dài nên chỉ giữ phần đầu.",
-
   "signal.SIGSEGV": "Truy cập bộ nhớ không hợp lệ: thường do chỉ số mảng vượt giới hạn hoặc đệ quy quá sâu.",
   "signal.SIGFPE": "Lỗi số học: thường do chia cho 0 hoặc lấy dư cho 0.",
   "signal.SIGABRT": "Chương trình tự dừng: assert sai, ngoại lệ không được bắt, hoặc lỗi cấp phát.",
@@ -133,7 +116,6 @@
   "signal.SIGKILL": "Bị dừng do vượt giới hạn tài nguyên.",
   "signal.SIGXCPU": "Vượt giới hạn thời gian CPU.",
   "signal.SIGXFSZ": "In ra quá nhiều (vượt giới hạn output).",
-
   "share.title": "Đã tạo link chia sẻ",
   "share.body": "Ai có link đều xem được code, input và từng bước chạy, và có thể sửa rồi chạy lại (tạo bản mới, link này không đổi).",
   "share.link": "Link chia sẻ",
@@ -144,7 +126,6 @@
   "share.token_title": "Mã xoá link",
   "share.token_body": "Mã này chỉ hiện MỘT lần. Muốn xoá link sau này (vd. lỡ chia sẻ code không nên công khai) thì cần mã này. Không gửi mã cho người khác.",
   "share.token_saved": "Trình duyệt này cũng nhớ mã giúp bạn, nhưng sẽ mất nếu xoá dữ liệu trình duyệt.",
-
   "sharepage.banner": "Bản chụp chỉ đọc, tạo ngày {date}. Bấm \"Sửa và chạy lại\" để tạo bản mới; link này không đổi.",
   "sharepage.edit": "Sửa và chạy lại",
   "sharepage.delete_open": "Xoá link này…",
@@ -152,7 +133,6 @@
   "sharepage.token_placeholder": "Mã xoá",
   "sharepage.delete": "Xoá link",
   "sharepage.deleted": "Đã xoá link.",
-
   "example.sum": "Tổng và số lớn nhất (vòng lặp)",
   "example.binary_search": "Tìm kiếm nhị phân",
   "example.bubble_sort": "Sắp xếp nổi bọt",
@@ -164,7 +144,6 @@
   "example.dijkstra": "Dijkstra",
   "example.lis": "Dãy con tăng dài nhất (chặt nhị phân)",
   "example.divide_by_zero": "Lỗi khi chạy: chia cho 0",
-
   "err.unknown": "Có lỗi xảy ra. Hãy thử lại.",
   "err.network": "Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.",
   "err.api_down": "Máy chủ API chưa chạy hoặc đang khởi động lại.",
@@ -195,18 +174,20 @@
   "err.share_failed": "Không tạo được link. Hãy thử lại.",
   "err.bad_delete_token": "Mã xoá không đúng.",
   "err.too_many_streams": "Máy chủ đang bận, đang hỏi lại trạng thái…",
-
   "legal.terms.title": "Điều khoản sử dụng",
   "legal.terms.p1": "CP Visualizer là công cụ học tập miễn phí, đang ở giai đoạn thử nghiệm (beta). Dịch vụ được cung cấp nguyên trạng, có thể gián đoạn hoặc thay đổi bất cứ lúc nào.",
   "legal.terms.p2": "Code bạn gửi được biên dịch và chạy trong môi trường cách ly có giới hạn thời gian, bộ nhớ và không có mạng. Không dùng dịch vụ để chạy code phá hoại, đào tiền ảo, tấn công hệ thống khác hoặc làm quá tải máy chủ.",
   "legal.terms.p3": "Bạn giữ mọi quyền với code của mình. Khi tạo link chia sẻ, bạn đồng ý cho bất kỳ ai có link xem, sao chép và chạy lại code đó.",
   "legal.terms.p4": "Kết quả nhận diện kỹ thuật và độ phức tạp là ước lượng tự động, có thể sai. Hãy dùng nút báo nhãn sai để giúp cải thiện.",
   "legal.terms.p5": "Chúng tôi có thể giới hạn số lần chạy, tạm dừng nhận code mới hoặc xoá nội dung vi phạm điều khoản này.",
-
   "legal.privacy.title": "Quyền riêng tư",
   "legal.privacy.p1": "Không cần tài khoản. Trình duyệt nhận một cookie ẩn danh (ký HMAC) chỉ để giới hạn số lần chạy; cookie không chứa thông tin cá nhân.",
   "legal.privacy.p2": "Lượt chạy không chia sẻ (code, input, kết quả) bị xoá sau 7 ngày. Địa chỉ IP không được lưu nguyên dạng: chỉ lưu mã băm HMAC với khoá đổi mỗi tháng, xoá sau 30 ngày.",
   "legal.privacy.p3": "Link chia sẻ được giữ ít nhất 12 tháng kể từ lần mở cuối và bị xoá sau 400 ngày không ai mở. Người tạo link có thể xoá bất cứ lúc nào bằng mã xoá; xoá link cuối cùng của một đoạn code thì code và input cũng bị xoá.",
   "legal.privacy.p4": "Khi bạn báo \"nhãn sai\", code của lượt chạy đó được giữ lâu dài để cải thiện bộ nhận diện kỹ thuật.",
-  "legal.privacy.p5": "Không có quảng cáo, không dùng công cụ phân tích của bên thứ ba. Bản nháp code và mã xoá link chỉ lưu trong trình duyệt của bạn (localStorage)."
+  "legal.privacy.p5": "Không có quảng cáo, không dùng công cụ phân tích của bên thứ ba. Bản nháp code và mã xoá link chỉ lưu trong trình duyệt của bạn (localStorage).",
+  "result.goto_stop": "Tới bước chương trình dừng",
+  "nav.other_lang": "English",
+  "result.memory_limit_line": "Tràn bộ nhớ (MLE) ở dòng {line}: chương trình dùng quá 1 GiB RAM",
+  "value.all_zero": "(toàn 0)"
 }

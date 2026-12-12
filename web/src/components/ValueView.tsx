@@ -61,7 +61,7 @@ export function ValueView({ v, prev, pointers }: { v: VarValue; prev?: Json; poi
             </span>
           );
         })}
-        {!val.length && <span className="muted">{t("value.empty")}</span>}
+        {!val.length && <span className="muted">{v.kind === "array" && v.size ? t("value.all_zero") : t("value.empty")}</span>}
         <More v={v} shown={val.length} />
       </span>
     );
@@ -87,6 +87,7 @@ export function ValueView({ v, prev, pointers }: { v: VarValue; prev?: Json; poi
       </span>
     );
   if (v.kind === "string" && typeof val === "string") return <span className="str">"{val}"</span>;
+  if (v.kind === "scalar" && typeof val === "string" && /\bchar\b/.test(v.type) && [...val].length === 1) return <span className="str">'{val}'</span>;
   return <span>{fmt(val)}</span>;
 }
 

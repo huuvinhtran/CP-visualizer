@@ -25,8 +25,13 @@ export function CodeView({ hotLines }: { hotLines?: Set<number> }) {
 
   useEffect(() => {
     if (predict) return;
-    const el = boxRef.current?.querySelector<HTMLElement>(`[data-line="${nextLine}"]`);
-    el?.scrollIntoView({ block: "nearest" });
+    // chỉ cuộn trong khung code, không cuộn cả trang (scrollIntoView kéo cả trang theo)
+    const box = boxRef.current;
+    const el = box?.querySelector<HTMLElement>(`[data-line="${nextLine}"]`);
+    if (!box || !el) return;
+    const top = el.offsetTop, bottom = top + el.offsetHeight, pad = 3 * el.offsetHeight;
+    if (top < box.scrollTop + pad) box.scrollTop = Math.max(0, top - pad);
+    else if (bottom > box.scrollTop + box.clientHeight - pad) box.scrollTop = bottom - box.clientHeight + pad;
   }, [nextLine, predict]);
 
   const onLine = (n: number) => {

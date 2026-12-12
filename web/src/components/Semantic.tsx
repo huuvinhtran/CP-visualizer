@@ -81,18 +81,17 @@ function SegmentTree({ name, base }: { name: string; base?: 0 | 1 }) {
     // bố cục theo đoạn [l, r]: nút đặt giữa các ô lá nó phụ trách (giống VisuAlgo)
     const CW = 46;
     const lo = base, hi = base + n - 1;
+    // mảng toàn cục trong trace bị cắt đuôi toàn 0: nút ngoài phần đã ghi có giá trị 0
     const walk = (id: number, l: number, r: number, d: number) => {
-      if (id >= arr.length && d > 0) return;
       const x = 14 + ((l - lo + r - lo + 1) / 2) * CW;
       nodes.push({ id, label: fmt(arr[id] ?? 0), sub: `[${l},${r}]`, x, y: 18 + d * 48, w: Math.min(CW * (r - l + 1) - 6, 60) });
       if (l === r) return;
       const m = Math.floor((l + r) / 2);
-      if (2 * id < arr.length) edges.push([id, 2 * id]);
-      if (2 * id + 1 < arr.length) edges.push([id, 2 * id + 1]);
+      edges.push([id, 2 * id], [id, 2 * id + 1]);
       walk(2 * id, l, m, d + 1);
       walk(2 * id + 1, m + 1, r, d + 1);
     };
-    if (arr.length > 1) walk(1, lo, hi, 0);
+    walk(1, lo, hi, 0);
   } else {
     const maxDepth = Math.floor(Math.log2(Math.max(1, arr.length - 1))) + 1;
     const W = Math.max(320, Math.pow(2, maxDepth - 1) * 44);
@@ -158,7 +157,11 @@ function Fenwick({ name }: { name: string }) {
   const { t } = useI18n();
   const step = useViewer((s) => s.trace!.steps[s.step]);
   const prevStep = useViewer((s) => (s.step > 0 ? s.trace!.steps[s.step - 1] : null));
-  const b = asArr(step.globals[name]?.value);
+  const raw = asArr(step.globals[name]?.value);
+  // mảng toàn cục bị cắt đuôi toàn 0: đệm 0 tới n (nếu biết n) để thấy đủ các ô
+  const nVar = step.globals["n"]?.value;
+  const want = isNum(nVar) && nVar > 0 && nVar < 64 ? nVar + 1 : raw.length;
+  const b = raw.length >= want ? raw : [...raw, ...Array<Json>(want - raw.length).fill(0)];
   const prev = asArr(prevStep?.globals[name]?.value);
   const i = innermostInt(step, ["i", "x", "idx", "p", "pos"]);
   return (

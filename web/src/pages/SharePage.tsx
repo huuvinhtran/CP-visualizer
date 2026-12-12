@@ -68,7 +68,8 @@ export function SharePage({ slug }: { slug: string }) {
               {t("sharepage.banner", { date: new Date(st.share.created_at).toLocaleDateString(locale) })}
             </div>
             <Outcome run={st.share.run} trace={st.trace} feedbackTarget={{ share_slug: slug }} />
-            {!st.trace && st.share.run.code && <pre className="codeblock">{st.share.run.code}</pre>}
+            {/* lỗi dịch / không có trace: vẫn cho xem code */}
+            {!st.trace?.steps.length && st.share.run.code && <pre className="codeblock">{st.share.run.code}</pre>}
             <DeleteBox slug={slug} onDeleted={() => setSt({ kind: "deleted" })} />
           </>
         )}

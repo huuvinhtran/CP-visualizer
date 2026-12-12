@@ -4,13 +4,11 @@
   "nav.terms": "Terms",
   "nav.privacy": "Privacy",
   "footer.shortcuts": "Shortcuts: ←/→ step · Space play/pause · −/+ speed · Home/End · PageUp/PageDown ±10 · F10 step over · Shift+F11 step out · Ctrl+Enter run",
-
   "home.title": "Watch your code run step by step",
   "home.body": "Paste a C++ solution (competitive programming style), enter the input and press Run. The app runs your real code in an isolated sandbox, records every step and draws the state: variables, arrays, call stack, segment trees, DSU forests...",
   "home.tip1": "Pick a ready-made example from the \"Examples\" menu to try it right away.",
   "home.tip2": "Keep the input small: at most 3,000 steps and 10 seconds of running time.",
   "home.tip3": "Click a code line to run to its next execution.",
-
   "editor.examples": "Examples…",
   "editor.std": "C++ standard",
   "editor.run": "▶ Run",
@@ -22,7 +20,6 @@
   "editor.aria": "C++ code editor",
   "editor.collapse": "Collapse the editor for a wider view",
   "editor.expand": "Show the editor again",
-
   "panel.editor": "C++ code",
   "panel.stdin": "Input (stdin)",
   "panel.code": "Code",
@@ -31,26 +28,21 @@
   "panel.globals": "Global variables",
   "panel.io": "Input / output",
   "panel.semantic": "Data structures (semantic view)",
-
   "tab.code": "Code",
   "tab.viz": "Visual",
   "tab.io": "I/O",
-
   "status.submitting": "Sending code…",
   "status.queued": "Waiting in queue…",
   "status.queued_pos": "Waiting in queue: {pos} runs ahead of you…",
   "status.running": "Compiling and tracing…",
   "status.loading_trace": "Loading result…",
   "status.loading_share": "Opening shared link…",
-
   "viewer.lineinfo": "line {line} · {func}()",
   "viewer.no_steps": "There are no steps to show.",
   "viewer.predict_hint": "Prediction mode: click the line you think runs next.",
-
   "code.aria": "Running code, line by line",
   "code.line_title": "Line {n}: ran {hits} times. Click to run to its next execution.",
   "code.never_ran": "This line never ran (or is not a statement)",
-
   "ctl.toolbar": "Step controls",
   "ctl.first": "First step (Home)",
   "ctl.last": "Last step (End)",
@@ -70,38 +62,30 @@
   "ctl.score": "{correct}/{guesses} correct",
   "ctl.slider": "Step timeline",
   "ctl.call_mark": "Call to {func}() at step {step}",
-
   "aria.step": "Step {step}, line {line}, function {func}",
-
   "stack.line": "line {line}",
   "stack.elided": "(variables of middle frames in a deep stack are hidden)",
   "stack.truncated": "Stack too deep: only the 40 innermost frames are shown.",
-
   "vars.none": "(none)",
   "vars.prev_change": "Previous change of {name}",
   "vars.next_change": "Next change of {name}",
-
   "value.empty": "(empty)",
   "value.more": "… ({total} elements)",
   "value.array_rest_zero": "(array of {size}, the rest = 0)",
   "value.uninit_hint": "Uninitialized or unreadable",
-
   "io.stdin": "stdin",
   "io.stdout": "stdout (up to this step)",
   "io.empty": "(empty)",
-
   "sem.segtree": "Segment tree {name}[] drawn as a tree: node i has children 2i and 2i+1, label [l,r] is the range it covers. Blue border: current node (id = {id}); orange: path on the call stack; yellow: just changed.",
   "sem.dsu": "DSU {name}[] drawn as a forest: each tree is a set, the root is its representative. Yellow: parent just changed (path compression or union).",
   "sem.fenwick": "Fenwick {name}[]: cell i stores the sum of [i − (i & −i) + 1 .. i]. Blue border: current cell.",
   "sem.empty": "No values yet.",
-
   "tech.complexity": "Estimated complexity:",
   "tech.max_level": "highest level {level}",
   "tech.none": "No characteristic technique detected.",
   "tech.timeout": "Technique detection timed out and was skipped.",
   "tech.title": "{group}\nReference: {ref}\nLines: {lines}",
   "tech.report": "Report this label as wrong",
-
   "result.compile_error": "Compilation error (CE)",
   "result.runtime_error": "Runtime error (RE)",
   "result.runtime_error_line": "Runtime error (RE) at line {line}",
@@ -125,7 +109,6 @@
   "result.system_error": "System error ({status})",
   "result.system_body": "This is not caused by your code. Please try again in a few minutes.",
   "result.stdout_truncated": "The output is too long, only the beginning is kept.",
-
   "signal.SIGSEGV": "Invalid memory access: usually an array index out of bounds or recursion that is too deep.",
   "signal.SIGFPE": "Arithmetic error: usually division or modulo by zero.",
   "signal.SIGABRT": "The program aborted: failed assert, uncaught exception, or allocation failure.",
@@ -133,7 +116,6 @@
   "signal.SIGKILL": "Killed for exceeding a resource limit.",
   "signal.SIGXCPU": "CPU time limit exceeded.",
   "signal.SIGXFSZ": "Printed too much (output limit exceeded).",
-
   "share.title": "Share link created",
   "share.body": "Anyone with the link can see the code, input and every step, and can edit and run it again (that creates a new copy; this link never changes).",
   "share.link": "Share link",
@@ -144,7 +126,6 @@
   "share.token_title": "Delete code",
   "share.token_body": "This code is shown only ONCE. You need it to delete the link later (for example if you shared code that should not be public). Do not give it to others.",
   "share.token_saved": "This browser also remembers the code for you, but it is lost if you clear browser data.",
-
   "sharepage.banner": "Read-only snapshot created on {date}. Press \"Edit and run again\" to make a new copy; this link does not change.",
   "sharepage.edit": "Edit and run again",
   "sharepage.delete_open": "Delete this link…",
@@ -152,7 +133,6 @@
   "sharepage.token_placeholder": "Delete code",
   "sharepage.delete": "Delete link",
   "sharepage.deleted": "The link was deleted.",
-
   "example.sum": "Sum and maximum (loops)",
   "example.binary_search": "Binary search",
   "example.bubble_sort": "Bubble sort",
@@ -164,7 +144,6 @@
   "example.dijkstra": "Dijkstra",
   "example.lis": "Longest increasing subsequence (binary search)",
   "example.divide_by_zero": "Runtime error: division by zero",
-
   "err.unknown": "Something went wrong. Please try again.",
   "err.network": "Cannot reach the server. Check your connection and try again.",
   "err.api_down": "The API server is not running or is restarting.",
@@ -195,18 +174,20 @@
   "err.share_failed": "Could not create the link. Please try again.",
   "err.bad_delete_token": "Wrong delete code.",
   "err.too_many_streams": "The server is busy, checking the status again…",
-
   "legal.terms.title": "Terms of use",
   "legal.terms.p1": "CP Visualizer is a free learning tool in beta. The service is provided as is and may be interrupted or changed at any time.",
   "legal.terms.p2": "Code you submit is compiled and run in an isolated environment with time and memory limits and no network. Do not use the service to run malicious code, mine cryptocurrency, attack other systems or overload the servers.",
   "legal.terms.p3": "You keep all rights to your code. When you create a share link, you allow anyone with the link to view, copy and run that code.",
   "legal.terms.p4": "Detected techniques and complexity are automatic estimates and may be wrong. Use the report button on a label to help improve them.",
   "legal.terms.p5": "We may limit the number of runs, pause accepting new code, or remove content that breaks these terms.",
-
   "legal.privacy.title": "Privacy",
   "legal.privacy.p1": "No account is needed. Your browser gets an anonymous signed cookie used only for rate limiting; it contains no personal information.",
   "legal.privacy.p2": "Unshared runs (code, input, result) are deleted after 7 days. IP addresses are never stored in plain form: only an HMAC hash with a monthly key, deleted after 30 days.",
   "legal.privacy.p3": "Share links are kept for at least 12 months after they were last opened and deleted after 400 days without visits. The creator can delete a link at any time with its delete code; deleting the last link of some code also deletes the code and input.",
   "legal.privacy.p4": "When you report a wrong label, the code of that run is kept long term to improve technique detection.",
-  "legal.privacy.p5": "No ads and no third-party analytics. Your code draft and link delete codes are stored only in your browser (localStorage)."
+  "legal.privacy.p5": "No ads and no third-party analytics. Your code draft and link delete codes are stored only in your browser (localStorage).",
+  "result.goto_stop": "Go to the step where it stopped",
+  "nav.other_lang": "Tiếng Việt",
+  "result.memory_limit_line": "Memory limit exceeded (MLE) at line {line}: the program used more than 1 GiB",
+  "value.all_zero": "(all zeros)"
 }

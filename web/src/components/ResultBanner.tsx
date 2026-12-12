@@ -17,19 +17,20 @@ export function ResultBanner({ run, trace }: { run: RunView; trace: Trace | null
   const hot = hotLines.length ? (
     <div className="hot">
       {t("result.hot_lines")}{" "}
-      {hotLines.map(([line, cnt]) => (
-        <button
-          key={line}
-          className="mini link"
-          onClick={() => {
-            if (!trace) return;
-            const s = findLine(trace.steps, -1, line, 1);
-            if (s !== null) go(s);
-          }}
-        >
-          {t("result.hot_line", { line, cnt })}
-        </button>
-      ))}
+      {hotLines.map(([line, cnt], i) => {
+        const at = trace ? findLine(trace.steps, -1, line, 1) : null;
+        const label = t("result.hot_line", { line, cnt });
+        return at === null ? (
+          <span key={line}>
+            {i > 0 && ", "}
+            {label}
+          </span>
+        ) : (
+          <button key={line} className="mini link" onClick={() => go(at)}>
+            {label}
+          </button>
+        );
+      })}
     </div>
   ) : null;
 
@@ -40,9 +41,15 @@ export function ResultBanner({ run, trace }: { run: RunView; trace: Trace | null
       const sig = signalOf(r.error ?? trace?.error);
       const key = (sig ? `signal.${sig}` : "") as MessageKey;
       const sigText = sig ? t(key) : null;
+      const title =
+        sig === "SIGXFSZ"
+          ? t("result.jail_output_limit") // in quá nhiều: không phải lỗi code theo nghĩa thường
+          : r.stopped_line
+            ? t("result.runtime_error_line", { line: r.stopped_line })
+            : t("result.runtime_error");
       items.push({
         kind: "err",
-        title: r.stopped_line ? t("result.runtime_error_line", { line: r.stopped_line }) : t("result.runtime_error"),
+        title,
         body: sigText && sigText !== key ? sigText : null,
         pre: r.error,
       });
@@ -52,7 +59,11 @@ export function ResultBanner({ run, trace }: { run: RunView; trace: Trace | null
     else if (ts === "tracer_error") items.push({ kind: "err", title: t("result.tracer_error"), body: t("result.system_body") });
     if (ts === "finished" && r.exit_code) items.push({ kind: "warn", title: t("result.exit_code", { code: r.exit_code }) });
   } else if (r.status === "memory_limit") {
-    items.push({ kind: "err", title: t("result.memory_limit"), body: r.has_trace ? t("result.partial_trace") : null });
+    items.push({
+      kind: "err",
+      title: r.stopped_line ? t("result.memory_limit_line", { line: r.stopped_line }) : t("result.memory_limit"),
+      body: r.has_trace ? t("result.partial_trace") : null,
+    });
   } else if (["timeout", "cpu_limit", "output_limit", "runtime_error"].includes(r.status)) {
     items.push({ kind: "err", title: t(`result.jail_${r.status}` as MessageKey), body: t("result.no_trace"), pre: r.program_stdout ? r.program_stdout.slice(0, 4000) : null, extra: hot });
   } else if (r.status === "invalid_trace") {
@@ -62,6 +73,19 @@ export function ResultBanner({ run, trace }: { run: RunView; trace: Trace | null
   }
   if (r.stdout_truncated) items.push({ kind: "info", title: t("result.stdout_truncated") });
   for (const n of r.notes ?? trace?.notes ?? []) items.push({ kind: "info", title: n });
+
+  // RE / TLE / MLE có trace một phần: nút tới bước cuối (nơi chương trình dừng)
+  const stopped = !!trace && trace.steps.length > 1 && (["runtime_error", "timeout"].includes(trace.status) || r.status === "memory_limit");
+  if (stopped && items[0]) items[0].extra = (
+    <>
+      {items[0].extra}
+      <div>
+        <button className="mini" onClick={() => go(trace!.steps.length - 1)}>
+          {t("result.goto_stop")}
+        </button>
+      </div>
+    </>
+  );
 
   if (!items.length) return null;
   return (

@@ -46,11 +46,25 @@ export function EditorPage() {
     };
   }, [clear]);
 
-  // lưu nháp (trễ 400 ms)
+  // Lưu nháp trễ 400 ms, chỉ khi người dùng đã sửa: ghi lại bản vừa đọc lúc mở trang sẽ đè bản
+  // nháp mà tab khác (hoặc test) vừa ghi. Đóng/tải lại trang khi còn chờ thì ghi ngay.
+  const edited = useRef(false);
   useEffect(() => {
-    const id = window.setTimeout(() => saveDraft({ code, stdin, std }), 400);
-    return () => clearTimeout(id);
-  }, [code, stdin, std]);
+    if (!edited.current) {
+      edited.current = code !== initial.code || stdin !== initial.stdin || std !== initial.std;
+      if (!edited.current) return;
+    }
+    const flush = () => {
+      window.removeEventListener("pagehide", flush);
+      saveDraft({ code, stdin, std });
+    };
+    const id = window.setTimeout(flush, 400);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [code, stdin, std, initial]);
 
   const run = useCallback(async () => {
     if (phase.kind === "submitting" || phase.kind === "waiting" || phase.kind === "loading_trace") return;

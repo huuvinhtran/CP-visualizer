@@ -415,9 +415,13 @@ RULES = [
         (r"\b(vis|visited|used|seen|was)\s*\[", 1),
     ], "cp-algorithms: Breadth First Search", None),
     ("zero_one_bfs", "0-1 BFS", "D. Đồ thị", "L4", 3, [
+        # push_front một mình chưa đủ (deque làm stack/hàng đợi hai đầu): cần đẩy theo trọng
+        # số 0/1 hoặc kèm phép nới khoảng cách.
         (r"\bdeque\s*<", 1),
-        (r"\.push_front\s*\(", 2),
-        (r"\bif\s*\(\s*\w+\s*==\s*0\s*\)\s*\w+\.push_front", 2),
+        (r"\.push_front\s*\(", 1),
+        (r"\bif\s*\(\s*(\w+\s*==\s*0|!\s*\w+)\s*\)\s*\w+\.push_front", 2),
+        (r"\?\s*\w+\.push_back\s*\([^)]*\)\s*:\s*\w+\.push_front|\?\s*\w+\.push_front\s*\([^)]*\)\s*:\s*\w+\.push_back", 2),
+        (r"\b(d|dist|dis|D)\s*\[\s*\w+\s*\]\s*\+\s*\w+\s*<\s*(d|dist|dis|D)\s*\[", 1),
     ], "cp-algorithms: 0-1 BFS", None),
     ("dfs", "DFS", "D. Đồ thị", "L2", 3, [
         (r"\bvoid\s+dfs\w*\s*\(", 2),

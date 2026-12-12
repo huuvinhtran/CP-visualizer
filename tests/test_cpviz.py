@@ -38,6 +38,8 @@ EXPECTED = {
     "digit_dp.cpp": ({"digit_dp"}, set()),
     "prim.cpp": ({"prim"}, {"dijkstra"}),
     "fibonacci_memo.cpp": ({"memoization"}, set()),
+    "zero_one_bfs.cpp": ({"zero_one_bfs"}, {"dijkstra"}),
+    "deque_palindrome.cpp": (set(), {"zero_one_bfs"}),
 }
 
 EXPECTED_COMPLEXITY = {

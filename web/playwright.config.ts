@@ -21,7 +21,15 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, launchOptions }, testIgnore: /mobile/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, launchOptions }, testIgnore: /mobile|queue/ },
     { name: "mobile", use: { ...devices["Pixel 7"], launchOptions }, testMatch: /mobile/ },
+    // Test hàng đợi cố ý làm worker bận (vòng lặp vô hạn tới giới hạn thời gian), nên chạy riêng
+    // sau cùng để không làm chậm hay đổi kết quả các test khác.
+    {
+      name: "queue",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, launchOptions },
+      testMatch: /queue/,
+      dependencies: ["desktop", "mobile"],
+    },
   ],
 });

@@ -20,6 +20,7 @@ int main() {
     cout << s << "\\n";
     return 0;
 }
+// ${Date.now()}
 `;
   await runCode(page, code);
   await expect(page.locator(".viewer")).toBeVisible();
@@ -30,7 +31,9 @@ int main() {
   expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
   expect(await page.locator("img[src=x]").count()).toBe(0);
 
-  await runCode(page, `int main() { ${XSS} }\n`);
+  await runCode(page, `int main() { ${XSS} }\n// ${Date.now()}\n`);
+  // kiểm tra tiêu đề trước: nếu hỏng, thông báo lỗi cho thấy app đang hiện gì
+  await expect(page.locator(".banner.err")).toContainText("Lỗi dịch (CE)");
   await expect(page.locator(".banner.err pre")).toContainText("<img");
   expect(await page.locator("img[src=x]").count()).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();

@@ -4,12 +4,12 @@ import { ResultBanner } from "./ResultBanner";
 import { Techniques } from "./Techniques";
 import { Viewer } from "./Viewer";
 
-export function Outcome({ run, trace, feedbackTarget }: { run: RunView; trace: Trace | null; feedbackTarget?: { run_id?: string; share_slug?: string } }) {
+export function Outcome({ run, trace, feedbackTarget, syncUrl = true }: { run: RunView; trace: Trace | null; feedbackTarget?: { run_id?: string; share_slug?: string }; syncUrl?: boolean }) {
   return (
     <div className="outcome">
       <Techniques detection={run.techniques} status={run.detection_status} feedbackTarget={feedbackTarget} />
       <ResultBanner run={run} trace={trace} />
-      {trace && trace.steps.length > 0 && <Viewer />}
+      {trace && trace.steps.length > 0 && <Viewer syncUrl={syncUrl} />}
     </div>
   );
 }

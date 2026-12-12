@@ -5,7 +5,6 @@ import type { AppConfig, RunView, ShareCreated, Trace } from "../lib/types";
 import { useViewer } from "../lib/store";
 import { parseGccErrors } from "../lib/diagnostics";
 import { loadDraft, rememberShare, saveDraft, takeHandoff } from "../lib/storage";
-import { parseStepParam } from "../lib/trace";
 import { EXAMPLES } from "../examples";
 import { errorText, useI18n, type MessageKey } from "../i18n";
 import { CodeEditor } from "../components/CodeEditor";
@@ -18,7 +17,7 @@ type Phase =
   | { kind: "submitting" }
   | { kind: "waiting"; run: RunView | null }
   | { kind: "loading_trace"; run: RunView }
-  | { kind: "done"; run: RunView; trace: Trace | null; code: string }
+  | { kind: "done"; run: RunView; trace: Trace | null; code: string; stdin: string }
   | { kind: "error"; code: string; message: string; retryAfter: number | null };
 
 const utf8Len = (s: string) => new TextEncoder().encode(s).length;
@@ -35,6 +34,7 @@ export function EditorPage() {
   const [sharing, setSharing] = useState(false);
   const [wide, setWide] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const rightRef = useRef<HTMLElement>(null);
   const load = useViewer((s) => s.load);
   const clear = useViewer((s) => s.clear);
 
@@ -65,22 +65,30 @@ export function EditorPage() {
     setShare(null);
     setPhase({ kind: "submitting" });
     const sentCode = code;
+    const sentStdin = stdin;
+    // lượt bị huỷ (Huỷ chờ, đổi ví dụ, chạy lượt mới) không được đổi màn hình nữa
+    const live = () => !ac.signal.aborted;
     try {
       const created = await api.createRun(code, stdin, std);
+      if (!live()) return;
       let view: RunView;
       if (created.state === "done") view = await api.getRun(created.id);
       else {
         setPhase({ kind: "waiting", run: null });
-        view = await watchRun(created.id, (v) => setPhase({ kind: "waiting", run: v }), ac.signal);
+        view = await watchRun(created.id, (v) => live() && setPhase({ kind: "waiting", run: v }), ac.signal);
       }
+      if (!live()) return;
       let trace: Trace | null = null;
       if (view.trace_url) {
         setPhase({ kind: "loading_trace", run: view });
         trace = await api.trace(view.trace_url);
       }
-      if (ac.signal.aborted) return;
-      load(trace, view, trace ? parseStepParam(new URLSearchParams(location.search).get("step"), trace.steps.length) : 0);
-      setPhase({ kind: "done", run: view, trace, code: sentCode });
+      if (!live()) return;
+      load(trace, view, 0);
+      setPhase({ kind: "done", run: view, trace, code: sentCode, stdin: sentStdin });
+      // màn hình hẹp: kết quả nằm dưới editor, cuộn tới đó
+      if (window.matchMedia("(max-width: 820px)").matches)
+        requestAnimationFrame(() => rightRef.current?.scrollIntoView({ block: "start" }));
     } catch (e) {
       if (ac.signal.aborted) return;
       const err = e instanceof ApiError ? e : new ApiError(0, "unknown", String(e));
@@ -114,7 +122,7 @@ export function EditorPage() {
     () => (phase.kind === "done" && phase.run.result?.trace_status === "compile_error" ? parseGccErrors(phase.run.result.error ?? phase.trace?.error) : []),
     [phase],
   );
-  const stale = phase.kind === "done" && phase.code !== code;
+  const stale = phase.kind === "done" && (phase.code !== code || phase.stdin !== stdin);
   const readOnly = config?.read_only ?? false;
 
   return (
@@ -127,6 +135,7 @@ export function EditorPage() {
             onChange={(e) => {
               const ex = EXAMPLES.find((x) => x.id === e.target.value);
               if (!ex) return;
+              abortRef.current?.abort();
               setCode(ex.code);
               setStdin(ex.stdin);
               setPhase({ kind: "idle" });
@@ -172,7 +181,7 @@ export function EditorPage() {
           <div className="panel editor-panel">
             <h2>
               {t("panel.editor")}
-              <button className="mini" onClick={() => setWide(!wide)} title={t(wide ? "editor.expand" : "editor.collapse")}>
+              <button className="mini" onClick={() => setWide(!wide)} title={t(wide ? "editor.expand" : "editor.collapse")} aria-label={t(wide ? "editor.expand" : "editor.collapse")}>
                 {wide ? "»" : "«"}
               </button>
             </h2>
@@ -187,10 +196,15 @@ export function EditorPage() {
           <FooterLinks />
         </section>
 
-        <section className="right">
+        <section className="right" ref={rightRef}>
+          {wide && (
+            <div>
+              <button onClick={() => setWide(false)}>{t("editor.expand")}</button>
+            </div>
+          )}
           {stale && <div className="banner info">{t("editor.stale")}</div>}
           <Status phase={phase} />
-          {phase.kind === "done" && <Outcome run={phase.run} trace={phase.trace} feedbackTarget={phase.run.id ? { run_id: phase.run.id } : undefined} />}
+          {phase.kind === "done" && <Outcome syncUrl={false} run={phase.run} trace={phase.trace} feedbackTarget={phase.run.id ? { run_id: phase.run.id } : undefined} />}
         </section>
       </main>
       {share && <ShareDialog share={share} onClose={() => setShare(null)} />}

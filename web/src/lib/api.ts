@@ -80,6 +80,7 @@ export function watchRun(id: string, onUpdate: (v: RunView) => void, signal: Abo
       es?.close();
       if (pollTimer !== null) clearTimeout(pollTimer);
     };
+    if (signal.aborted) return fail(new DOMException("aborted", "AbortError"));
     signal.addEventListener("abort", () => fail(new DOMException("aborted", "AbortError")));
 
     const poll = async () => {
@@ -93,10 +94,13 @@ export function watchRun(id: string, onUpdate: (v: RunView) => void, signal: Abo
       }
       pollTimer = window.setTimeout(poll, 1000);
     };
+    let polling = false;
     const startPolling = () => {
       es?.close();
       es = null;
-      if (pollTimer === null && !finished) poll();
+      if (polling || finished) return;
+      polling = true;
+      poll();
     };
 
     if (typeof EventSource === "undefined") return startPolling();

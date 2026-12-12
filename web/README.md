@@ -25,7 +25,15 @@ npm install
 npm run dev         # http://localhost:5173, /api → http://127.0.0.1:8000 (đổi bằng CPVIZ_API=...)
 npm test            # vitest: điều hướng trace, ?step, gợi ý hình, lỗi g++, file ngôn ngữ
 npm run build       # kiểm tra kiểu + dist/
+npm run e2e         # Playwright trên app đang chạy (docker compose up), mặc định http://localhost:8080
+                    # lần đầu: npx playwright install chromium (hoặc CHROME_PATH=/đường/dẫn/chrome)
 ```
+
+`e2e/` (44 bài, máy tính + Pixel 7): mọi ví dụ cho đúng stdout, điều hướng (phím, ô số bước,
+bấm dòng, F10/Shift+F11, nhảy theo biến, tự chạy, đoán dòng), màn hình lỗi (CE, RE, TLE, quá
+số bước, MLE, vượt output, API lỗi, SSE hỏng), chia sẻ (`?step` lạ, sửa và chạy lại, xoá),
+XSS/CSP/SSE qua Caddy, hàng đợi + huỷ chờ, tiếng Anh, điện thoại, hiệu năng trace 3.000 bước.
+CI (`web.yml`, job `e2e`) dựng cả app bằng `compose.yml` rồi chạy bộ này.
 
 ## Quy tắc
 
@@ -41,5 +49,4 @@ npm run build       # kiểm tra kiểu + dist/
 
 - Turnstile: khi API trả 401 `session_required` hiện chỉ báo tải lại trang (Turnstile đang tắt).
 - Kiểm thử gõ tiếng Việt (UniKey/Telex) trong Monaco trên Windows/macOS thật.
-- Playwright trong CI chụp ảnh từng loại hình (hiện chụp tay khi phát triển).
 - Monaco chiếm ~1 MB gzip: tải riêng chỉ ở trang editor; có thể cắt bớt tính năng sau.

@@ -222,3 +222,12 @@ def test_pointer_variable_shows_what_it_points_to():
     assert head["val"] == 2 and isinstance(head["next"], str) and head["next"].startswith("0x")
     assert loc["msg"]["target"] == "hi"
     assert loc["list"]["value"][1] is None and "target" not in loc["list"]
+
+
+def test_abort_error_names_the_exception_or_failed_assert():
+    t, _ = run_case("abort_reason.cpp")
+    assert t["status"] == "runtime_error"
+    assert "std::out_of_range" in t["error"] and "(which is 3)" in t["error"] and "dòng 6" in t["error"]
+    assert t["steps"][-1]["error"] == t["error"]
+    t, _ = run_case("assert_reason.cpp")
+    assert "assert sai: n % 2 == 0" in t["error"]

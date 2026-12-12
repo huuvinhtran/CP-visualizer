@@ -19,6 +19,7 @@ hoặc trong sandbox (Docker/isolate) khi đưa lên server.
 """
 import argparse
 import json
+import re
 import os
 import subprocess
 import sys
@@ -123,9 +124,11 @@ def trace_file(src, input_text="", max_steps=3000, max_elems=64, timeout=None, s
     env = dict(os.environ, CPVIZ_CONFIG=cfg_path)
     cmd = ["gdb", "-q", "-batch", "-nx", "-x", os.path.join(HERE, "gdb_tracer.py"), binary]
     hard = timeout if timeout is not None else time_limit_s + 12  # < 30 s của sandbox
+    stderr_tail = ""
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=hard, env=env)
         gdb_log = (r.stderr or r.stdout)[-4000:]
+        stderr_tail = (r.stderr or "")[-8000:]
     except subprocess.TimeoutExpired:
         gdb_log = f"gdb quá {hard:g}s"
     if not os.path.exists(cfg["trace_out"]):
@@ -136,7 +139,33 @@ def trace_file(src, input_text="", max_steps=3000, max_elems=64, timeout=None, s
                 f"Tracer bị dừng sau {hard:g} giây; giữ lại {len(steps)} bước đã ghi."}
     with open(cfg["trace_out"], encoding="utf-8") as f:
         result = json.load(f)
+    _add_abort_reason(result, stderr_tail)
     return {**base, **result}
+
+
+_THROW_RE = re.compile(r"terminate called after throwing an instance of '([^'\n]{1,120})'\s*\n\s*what\(\):\s*([^\n]{0,300})")
+_ASSERT_RE = re.compile(r"Assertion [`']([^\n]{1,200})' failed")
+
+
+def _add_abort_reason(result, stderr_tail):
+    """SIGABRT chỉ nói "chương trình tự dừng". Lý do thật (ngoại lệ nào, assert nào) nằm ở
+    stderr của chương trình, mà chương trình chạy dưới gdb nên stderr đó lẫn trong stderr của gdb."""
+    err = result.get("error") or ""
+    if result.get("status") != "runtime_error" or "SIGABRT" not in err:
+        return
+    m = _THROW_RE.search(stderr_tail)
+    if m:
+        reason = f"ngoại lệ {m.group(1)}" + (f": {m.group(2).strip()}" if m.group(2).strip() else "")
+    else:
+        m = _ASSERT_RE.search(stderr_tail)
+        if not m:
+            return
+        reason = f"assert sai: {m.group(1)}"
+    new = f"{err}. Lý do: {reason}"[:1000]
+    for st in result.get("steps", [])[-1:]:
+        if st.get("error") == err:
+            st["error"] = new
+    result["error"] = new
 
 
 def main():

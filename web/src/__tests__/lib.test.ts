@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { callMarks, findChange, findLine, parseStepParam, semanticHints } from "../lib/trace";
+import { describe, expect, it, test } from "vitest";
+import { callMarks, findChange, findLine, fmt, parseStepParam, semanticHints } from "../lib/trace";
 import { parseGccErrors, signalOf } from "../lib/diagnostics";
 import type { Step } from "../lib/types";
 
@@ -77,4 +77,10 @@ describe("indexNames", async () => {
     expect([...m.get("dp")!]).toEqual(["i", "j"]);
     expect(m.has("b")).toBe(false);
   });
+});
+
+test("fmt hiện struct và mảng lồng dễ đọc, không phải JSON thô", () => {
+  expect(fmt({ u: 2, v: 3, w: "1" })).toBe("{u: 2, v: 3, w: 1}");
+  expect(fmt([1, [2, 3], null, true])).toBe("[1, [2, 3], null, true]");
+  expect(fmt([{ x: 1 }])).toBe("[{x: 1}]");
 });

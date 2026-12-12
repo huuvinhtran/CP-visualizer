@@ -134,8 +134,13 @@ export function fmt(v: Json | undefined): string {
   if (v === undefined) return "";
   if (v === null) return "null";
   if (typeof v === "boolean") return v ? "true" : "false";
-  if (typeof v === "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return "[" + v.map(fmt).join(", ") + "]";
+  if (typeof v === "object") return "{" + Object.entries(v).map(([k, x]) => `${k}: ${fmt(x)}`).join(", ") + "}";
   return String(v);
+}
+
+export function isRecord(v: Json | undefined): v is { [k: string]: Json } {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 /** Tên biến dùng làm chỉ số trực tiếp cho từng mảng trong code: a[i], dp[j - 1] → {a: {i}, dp: {j}}.

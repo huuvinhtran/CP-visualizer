@@ -69,6 +69,8 @@
   "vars.none": "(none)",
   "vars.prev_change": "Previous change of {name}",
   "vars.next_change": "Next change of {name}",
+  "value.top": "top",
+  "value.front": "front",
   "value.empty": "(empty)",
   "value.more": "… ({total} elements)",
   "value.array_rest_zero": "(array of {size}, the rest = 0)",

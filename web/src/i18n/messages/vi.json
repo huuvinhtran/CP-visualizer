@@ -69,6 +69,8 @@
   "vars.none": "(không có)",
   "vars.prev_change": "Lần đổi trước của {name}",
   "vars.next_change": "Lần đổi kế tiếp của {name}",
+  "value.top": "đỉnh",
+  "value.front": "đầu",
   "value.empty": "(rỗng)",
   "value.more": "… ({total} phần tử)",
   "value.array_rest_zero": "(mảng {size} phần tử, phần còn lại = 0)",

@@ -34,6 +34,9 @@ function PlainEditor({ value, onChange, readOnly, onRun }: EditorProps) {
   return (
     <textarea
       className="plain-editor"
+      wrap="off"
+      autoCapitalize="off"
+      autoCorrect="off"
       value={v}
       readOnly={readOnly}
       spellCheck={false}

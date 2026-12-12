@@ -353,9 +353,13 @@ def to_json(val, depth=0, zero_trim=False):
             lo, hi = st.range()
             n = hi - lo + 1
             elem_t = st.target().strip_typedefs()
-            if elem_t.code == gdb.TYPE_CODE_CHAR or (elem_t.code == gdb.TYPE_CODE_INT and elem_t.sizeof == 1):
+            # chỉ `char`: mảng `unsigned char` / `uint8_t` trong CP thường là mảng số.
+            # Byte sau NUL là rác (mảng chưa gán hết) nên chỉ giải mã tới NUL, và không để
+            # một byte UTF-8 hỏng làm rơi xuống nhánh mảng số.
+            if elem_t.sizeof == 1 and str(elem_t.unqualified()) in ("char", "signed char"):
                 try:
-                    return clip(val.string(length=min(n, MAX_CHARS + 1)).split("\x00")[0]), {"kind": "string"}
+                    raw = bytes(gdb.selected_inferior().read_memory(int(val.address), min(n, MAX_CHARS + 1)))
+                    return clip(raw.split(b"\x00")[0].decode("utf-8", errors="replace")), {"kind": "string"}
                 except Exception:
                     pass
             cap = MAX_ELEMS if depth == 0 else max(8, MAX_ELEMS // 4)
@@ -375,7 +379,21 @@ def to_json(val, depth=0, zero_trim=False):
             return items, {"kind": "array", "size": n, "truncated": len(items) < n}
         if code == gdb.TYPE_CODE_PTR:
             addr = int(val)
-            return (hex(addr) if addr else None), {"kind": "pointer"}
+            meta = {"kind": "pointer"}
+            pointee = st.target().strip_typedefs()
+            # Địa chỉ thô không giúp người học: biến con trỏ (không phải con trỏ nằm trong
+            # mảng/struct) kèm giá trị nó trỏ tới, một tầng, để không lần theo cả danh sách liên kết.
+            if addr and depth == 0 and (pointee.code in SCALAR_CODES or pointee.code == gdb.TYPE_CODE_STRUCT):
+                if pointee.sizeof == 1 and str(pointee.unqualified()) in ("char", "signed char"):
+                    try:
+                        meta["target"] = clip(val.string(errors="replace", length=MAX_CHARS + 1).split("\x00")[0])
+                    except Exception:
+                        pass
+                else:
+                    target, tmeta = to_json(val.dereference(), 1)
+                    if tmeta.get("kind") != "error":
+                        meta["target"] = target
+            return (hex(addr) if addr else None), meta
         if code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
             if str(st).startswith("std::array<"):
                 # libstdc++ không có pretty printer cho std::array: bỏ lớp vỏ _M_elems

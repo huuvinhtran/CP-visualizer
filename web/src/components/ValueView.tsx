@@ -92,6 +92,15 @@ export function ValueView({ v, prev, pointers }: { v: VarValue; prev?: Json; poi
         ?
       </span>
     );
+  if (v.kind === "pointer") {
+    if (val === null) return <span className="muted">nullptr</span>;
+    if (v.target === undefined) return <span>{fmt(val)}</span>;
+    return (
+      <span className="ptrval" title={String(val)}>
+        → {typeof v.target === "string" && /\bchar\b/.test(v.type) ? <span className="str">"{v.target}"</span> : <Inline v={v.target} />}
+      </span>
+    );
+  }
   if (v.kind === "string" && typeof val === "string") return <span className="str">"{val}"</span>;
   if (v.kind === "scalar" && typeof val === "string" && /\bchar\b/.test(v.type) && [...val].length === 1) return <span className="str">'{val}'</span>;
   return <span>{fmt(val)}</span>;

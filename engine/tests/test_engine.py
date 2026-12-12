@@ -203,3 +203,22 @@ def test_variable_is_hidden_until_its_declaration_line_ran():
     assert "x" not in main_at(13)[0] and "y" not in main_at(14)[0]
     f_first = [s["stack"][-1]["locals"] for s in steps if s["stack"][-1]["func"].startswith("f") and s["line"] == 4]
     assert len(f_first) == 2 and all("r" not in loc and loc["a"]["arg"] for loc in f_first)
+
+
+def test_char_array_is_a_string_even_with_garbage_after_nul():
+    t, _ = run_case("char_array.cpp")
+    loc = t["steps"][-1]["stack"][-1]["locals"]
+    assert loc["buf"] == {**loc["buf"], "value": "xyz", "kind": "string"}
+    assert loc["word"]["value"] == "hé"
+    assert loc["bytes"]["value"] == [1, 200, 3] and loc["bytes"]["kind"] == "array"
+
+
+def test_pointer_variable_shows_what_it_points_to():
+    t, _ = run_case("pointer_target.cpp")
+    assert t["stdout"] == "28hi1\n"
+    loc = t["steps"][-1]["stack"][-1]["locals"]
+    assert loc["p"]["kind"] == "pointer" and loc["p"]["target"] == 8
+    head = loc["head"]["target"]
+    assert head["val"] == 2 and isinstance(head["next"], str) and head["next"].startswith("0x")
+    assert loc["msg"]["target"] == "hi"
+    assert loc["list"]["value"][1] is None and "target" not in loc["list"]

@@ -33,11 +33,34 @@ def _lookup(step: dict, ref: str):
     return name, (frame.get("locals") or {}).get(name)
 
 
+MAX_CHANGES = 8
+GAP_CHARS = 40
+
+
+def _current_frame_ref(step: dict, ref: str) -> bool:
+    """Chỉ giữ biến của frame đang chạy và biến toàn cục. Khi đệ quy, chỉ số frame dịch đi mỗi
+    lần gọi nên tracer đánh dấu "đổi" cả biến của các frame ngoài (n=5000, n=4968, ...): đưa
+    hết vào prompt vừa tốn token vừa làm model hiểu sai giá trị hiện tại."""
+    if ref.startswith("g:"):
+        return True
+    idx = ref.split(":", 1)[0]
+    return idx.isdigit() and int(idx) == len(step.get("stack") or []) - 1
+
+
 def step_line(step: dict) -> str:
     head = f"#{int(step.get('step', 0)) + 1} L{step.get('line')} {step.get('func')} d{step.get('depth')}"
-    changes = []
+    changes: list[str] = []
+    seen: set[str] = set()
     for ref in step.get("changed") or []:
+        if not _current_frame_ref(step, ref):
+            continue
         name, var = _lookup(step, ref)
+        if name in seen:
+            continue
+        seen.add(name)
+        if len(changes) == MAX_CHANGES:
+            changes.append("…")
+            break
         if isinstance(var, dict) and "value" in var:
             changes.append(f"{name}={_fmt_value(var['value'])}")
         else:
@@ -60,7 +83,7 @@ def summarize_steps(steps: list[dict], max_chars: int) -> str:
         return "\n".join(lines)
 
     head_budget, tail_budget = int(max_chars * 0.45), int(max_chars * 0.2)
-    mid_budget = max_chars - head_budget - tail_budget
+    mid_budget = max_chars - head_budget - tail_budget - 2 * GAP_CHARS
     head, used = [], 0
     for i, x in enumerate(lines):
         if used + len(x) + 1 > head_budget:
@@ -80,11 +103,14 @@ def summarize_steps(steps: list[dict], max_chars: int) -> str:
     mid, used = [], 0
     if boundaries:
         stride = max(1, -(-sum(len(lines[i]) + 1 for i in boundaries) // max(mid_budget, 1)))
+        prev_i = lo - 1
         for i in boundaries[::stride]:
-            if used + len(lines[i]) + 1 > mid_budget:
+            cost = len(lines[i]) + 1 + (GAP_CHARS if i > prev_i + 1 else 0)
+            if used + cost > mid_budget:
                 break
             mid.append(i)
-            used += len(lines[i]) + 1
+            used += cost
+            prev_i = i
 
     out: list[str] = []
     prev = -1

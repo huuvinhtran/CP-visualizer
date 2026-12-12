@@ -58,9 +58,28 @@ def test_summary_fits_budget_and_marks_gaps():
     full = summarize_steps(steps[:10], 10_000)
     assert full.splitlines()[3] == "#4 L4 main d1 | a=3, g=[3,3,3,3,3]"
     s = summarize_steps(steps, 8_000)
-    assert len(s) <= 8_000 * 1.05
+    assert len(s) <= 8_000
     assert s.startswith("#1 L3 main d1") and "#3000 " in s
     assert "lược" in s and "#101 L3 f d2" in s
+
+
+def _deep_recursion(n: int) -> list[dict]:
+    out = []
+    for i in range(n):
+        frames = [{"func": "depth", "line": 3, "locals": {"n": {"type": "int", "value": 5000 - k, "kind": "scalar"}}}
+                  for k in range(max(0, i - 39), i + 1)]
+        out.append({"step": i, "line": 3, "func": "depth", "depth": i + 1, "stack": frames, "globals": {},
+                    "changed": [f"{k}:depth:n" for k in range(len(frames))]})
+    return out
+
+
+def test_deep_recursion_summary_shows_only_current_frame_and_fits():
+    steps = _deep_recursion(3000)
+    s = summarize_steps(steps, 20_000)
+    assert len(s) <= 20_000
+    lines = s.splitlines()
+    assert lines[45] == "#46 L3 depth d46 | n=4955"
+    assert all(line.count("n=") <= 1 for line in lines)
 
 
 def test_prompt_has_data_blocks_and_respects_token_cap():

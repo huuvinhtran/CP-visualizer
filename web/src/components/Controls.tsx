@@ -1,7 +1,7 @@
 // Thanh tua + phím tắt. Phím (kiểu VisuAlgo / VS Code): ←/→ bước, Space chạy/dừng, −/+ tốc độ,
 // Home/End, PageUp/PageDown ±10 bước, F10 bước qua, F11 bước vào, Shift+F11 ra khỏi hàm.
 // Không dùng phím chữ (đụng bộ gõ Telex/VNI) và tắt hết khi đang gõ trong editor/ô nhập.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { SPEEDS, useViewer } from "../lib/store";
 import { callMarks } from "../lib/trace";
 import { useI18n } from "../i18n";
@@ -78,8 +78,9 @@ export function Controls() {
     return () => clearInterval(id);
   }, [playing, speed, total]);
 
-  // phím tắt
-  useEffect(() => {
+  // useLayoutEffect: gắn phím tắt trước khi trình duyệt vẽ thanh điều khiển, nếu không phím
+  // bấm ngay khi trình xem vừa hiện (người dùng nhanh tay, test e2e) bị mất.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const st = useViewer.getState();

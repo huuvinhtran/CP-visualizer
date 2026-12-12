@@ -12,19 +12,32 @@ sandbox/      chạy code người dùng an toàn: jail (namespace, cgroup, secc
               worker agent nhận việc từ API qua HTTPS
 api/          API + hàng đợi (FastAPI, Postgres, Valkey): lượt chạy, SSE, trace, link chia sẻ
 worker/       Dockerfile của worker
+web/          giao diện: Vite + React + Monaco, trình xem trace, trang chia sẻ (Caddy phục vụ)
+compose.yml   chạy toàn bộ app trên một máy để dùng thử
 .claude/      skill, subagent, lệnh cho Claude Code; viewer HTML prototype
 samples/      code CP mẫu; tests/ test hồi quy bộ khởi đầu
 tools/        đóng gói skill
 docs/         lộ trình, nghiên cứu và thiết kế
-.github/      CI: engine, sandbox (cả trong Docker), api (Postgres + Valkey thật, agent + jail thật)
+.github/      CI: engine, sandbox (cả trong Docker), api (Postgres + Valkey thật, agent + jail thật), web
 ```
 
 Lộ trình 8 bước và trạng thái từng bước: [`docs/roadmap.md`](docs/roadmap.md).
 Engine và định dạng trace: [`engine/README.md`](engine/README.md).
 Thiết kế và kết quả test sandbox: [`sandbox/README.md`](sandbox/README.md).
 API, hàng đợi, endpoint và vận hành: [`api/README.md`](api/README.md).
+Giao diện: [`web/README.md`](web/README.md).
 
-## Chạy thử nhanh
+## Dùng thử app (Docker)
+
+Cần Docker (Windows/macOS: Docker Desktop). Hướng dẫn chi tiết: [`docs/chay-thu.md`](docs/chay-thu.md).
+
+```bash
+docker compose up -d --build     # lần đầu vài phút
+# mở http://localhost:8080
+docker compose down              # dừng
+```
+
+## Chạy test
 
 Cần Linux, quyền root, `g++`, `gdb`, `python3` ≥ 3.12, `libseccomp2`.
 

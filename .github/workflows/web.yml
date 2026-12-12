@@ -1,0 +1,75 @@
+name: web
+
+on:
+  push:
+    paths: ["web/**", "samples/**", "compose.yml", "api/**", "worker/**", "engine/cpviz_engine/**", "sandbox/cpviz_sandbox/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", "samples/**", "compose.yml", "api/**", "worker/**", "engine/cpviz_engine/**", "sandbox/cpviz_sandbox/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Test (vitest)
+        run: npm test
+      - name: Kiểm tra kiểu + build
+        run: npm run build
+
+  # Dựng ảnh web (Node → Caddy) đúng như compose.yml dùng
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -f web/Dockerfile -t cpviz-web .
+      - name: Caddyfile hợp lệ
+        run: docker run --rm cpviz-web caddy validate --config /etc/caddy/Caddyfile
+
+  # Chạy cả app bằng compose.yml (đúng như hướng dẫn docs/chay-thu.md) rồi test bằng trình duyệt thật
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Dựng và chạy cả app
+        run: docker compose up -d --build
+      - name: Chờ API + worker sẵn sàng
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/api/v1/health >/dev/null 2>&1 \
+               && docker compose logs worker 2>&1 | grep -q "agent: API"; then exit 0; fi
+            sleep 2
+          done
+          docker compose ps; docker compose logs; exit 1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Cài Playwright
+        working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Test end-to-end
+        working-directory: web
+        run: npm run e2e
+      - name: Log khi lỗi
+        if: failure()
+        run: docker compose logs --tail 200
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: web/test-results
+          retention-days: 7

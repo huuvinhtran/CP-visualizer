@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { callMarks, findChange, findLine, parseStepParam, semanticHints } from "../lib/trace";
+import { parseGccErrors, signalOf } from "../lib/diagnostics";
+import type { Step } from "../lib/types";
+
+const step = (i: number, line: number, depth: number, changed: string[] = []): Step => ({
+  step: i, line, func: depth > 1 ? "f" : "main", depth, stack: [], globals: {}, changed,
+});
+
+describe("parseStepParam (URL là input không tin cậy)", () => {
+  it("đếm từ 1 và kẹp vào [0, n−1]", () => {
+    expect(parseStepParam("1", 10)).toBe(0);
+    expect(parseStepParam("10", 10)).toBe(9);
+    expect(parseStepParam("999999", 10)).toBe(9);
+    expect(parseStepParam("0", 10)).toBe(0);
+  });
+  it("bỏ qua giá trị lạ", () => {
+    for (const bad of [null, "", "-3", "1e5", "abc", "3.5", "9".repeat(30)]) expect(parseStepParam(bad, 10)).toBe(0);
+    expect(parseStepParam("5", 0)).toBe(0);
+  });
+});
+
+describe("điều hướng trace", () => {
+  const steps = [step(0, 3, 1), step(1, 4, 1, ["g:a"]), step(2, 9, 2, ["1:f:x"]), step(3, 4, 1), step(4, 9, 2, ["1:f:x", "g:a"])];
+  it("lần đổi kế tiếp / trước đó của biến", () => {
+    expect(findChange(steps, 0, "g:a", 1)).toBe(1);
+    expect(findChange(steps, 1, "g:a", 1)).toBe(4);
+    expect(findChange(steps, 4, "g:a", -1)).toBe(1);
+    expect(findChange(steps, 0, "f:x", 1)).toBe(2);
+    expect(findChange(steps, 4, "f:x", 1)).toBeNull();
+  });
+  it("lần thực thi kế tiếp của dòng", () => {
+    expect(findLine(steps, 1, 4, 1)).toBe(3);
+    expect(findLine(steps, 3, 4, -1)).toBe(1);
+    expect(findLine(steps, 0, 42, 1)).toBeNull();
+  });
+  it("vạch lời gọi hàm", () => {
+    expect(callMarks(steps).map((m) => m.step)).toEqual([2, 4]);
+  });
+});
+
+describe("semanticHints", () => {
+  const det = (...ids: string[]) => ({ techniques: ids.map((id) => ({ id, name: id, group: "", level: "L3", evidence: [] })) });
+  it("segment tree + gốc chỉ số", () => {
+    const code = "long long tree[4 * MAXN];\nvoid build(int id,int l,int r){}\nint main(){ build(1, 1, n); }";
+    expect(semanticHints(code, det("segment_tree"))).toEqual({ segment_tree: "tree", segment_base: 1 });
+  });
+  it("DSU và Fenwick", () => {
+    const code = "int p[100], bit[100];\nint find(int x) { return p[x] == x ? x : p[x] = find(p[x]); }\nvoid upd(int i,int v){ for(; i<=n; i += i & -i) bit[i] += v; }";
+    expect(semanticHints(code, det("dsu", "fenwick"))).toEqual({ dsu: "p", fenwick: "bit" });
+  });
+  it("không có kỹ thuật thì không gợi ý", () => {
+    expect(semanticHints("int tree[4*N];", { techniques: [] })).toEqual({});
+  });
+});
+
+describe("lỗi biên dịch g++", () => {
+  const text = "main.cpp: In function ‘int main()’:\nmain.cpp:3:10: error: expected primary-expression before ‘;’ token\n    3 |  int x = ;\n      |          ^\nmain.cpp:5:1: warning: unused\nmain.cpp:3:10: error: expected primary-expression before ‘;’ token\n";
+  it("đọc dòng/cột, bỏ trùng", () => {
+    expect(parseGccErrors(text)).toEqual([
+      { line: 3, col: 10, severity: "error", message: "expected primary-expression before ‘;’ token" },
+      { line: 5, col: 1, severity: "warning", message: "unused" },
+    ]);
+  });
+  it("tín hiệu", () => {
+    expect(signalOf("Lỗi khi chạy: SIGFPE, lỗi số học")).toBe("SIGFPE");
+    expect(signalOf("khác")).toBeNull();
+  });
+});
+
+describe("indexNames", async () => {
+  const { indexNames } = await import("../lib/trace");
+  it("chỉ lấy biến đánh chỉ số trực tiếp", () => {
+    const m = indexNames("tree[id] = tree[2 * id] + a[l]; dp[i][j - 1]; // b[k]");
+    expect([...m.get("tree")!]).toEqual(["id"]);
+    expect([...m.get("a")!]).toEqual(["l"]);
+    expect([...m.get("dp")!]).toEqual(["i", "j"]);
+    expect(m.has("b")).toBe(false);
+  });
+});

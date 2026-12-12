@@ -1,0 +1,36 @@
+# Caddy phục vụ frontend tĩnh (dist/) và chuyển /api/* tới API, cùng một origin.
+# Dùng cho chạy thử trên máy (compose.yml ở gốc repo). Bước 7 sẽ thêm tên miền + HTTPS tự động.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	header {
+		# script-src 'self': không script ngoài, không inline. Monaco cần style inline.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			# SSE (GET /api/v1/runs/{id}/events): gửi từng sự kiện ngay, không gom
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+		# SPA: /vi/, /vi/s/<slug>, ... đều trả index.html
+		try_files {path} /index.html
+		file_server
+	}
+}

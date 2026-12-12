@@ -1,0 +1,236 @@
+// Trang chính: editor + stdin bên trái, kết quả/trình xem bên phải.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, ApiError, watchRun } from "../lib/api";
+import type { AppConfig, RunView, ShareCreated, Trace } from "../lib/types";
+import { useViewer } from "../lib/store";
+import { parseGccErrors } from "../lib/diagnostics";
+import { loadDraft, rememberShare, saveDraft, takeHandoff } from "../lib/storage";
+import { parseStepParam } from "../lib/trace";
+import { EXAMPLES } from "../examples";
+import { errorText, useI18n, type MessageKey } from "../i18n";
+import { CodeEditor } from "../components/CodeEditor";
+import { FooterLinks, Header } from "../components/Header";
+import { Outcome } from "../components/Outcome";
+import { ShareDialog } from "../components/ShareDialog";
+
+type Phase =
+  | { kind: "idle" }
+  | { kind: "submitting" }
+  | { kind: "waiting"; run: RunView | null }
+  | { kind: "loading_trace"; run: RunView }
+  | { kind: "done"; run: RunView; trace: Trace | null; code: string }
+  | { kind: "error"; code: string; message: string; retryAfter: number | null };
+
+const utf8Len = (s: string) => new TextEncoder().encode(s).length;
+
+export function EditorPage() {
+  const { t } = useI18n();
+  const initial = useMemo(() => takeHandoff() ?? loadDraft() ?? { code: EXAMPLES[0].code, stdin: EXAMPLES[0].stdin }, []);
+  const [code, setCode] = useState(initial.code);
+  const [stdin, setStdin] = useState(initial.stdin);
+  const [std, setStd] = useState<string | undefined>(initial.std);
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [share, setShare] = useState<ShareCreated | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [wide, setWide] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const load = useViewer((s) => s.load);
+  const clear = useViewer((s) => s.clear);
+
+  useEffect(() => {
+    api.config().then(setConfig, () => setConfig(null));
+    return () => {
+      abortRef.current?.abort();
+      clear();
+    };
+  }, [clear]);
+
+  // lưu nháp (trễ 400 ms)
+  useEffect(() => {
+    const id = window.setTimeout(() => saveDraft({ code, stdin, std }), 400);
+    return () => clearTimeout(id);
+  }, [code, stdin, std]);
+
+  const run = useCallback(async () => {
+    if (phase.kind === "submitting" || phase.kind === "waiting" || phase.kind === "loading_trace") return;
+    const maxCode = config?.max_code_bytes ?? 65536;
+    const maxIn = config?.max_stdin_bytes ?? 65536;
+    if (!code.trim()) return setPhase({ kind: "error", code: "empty_code", message: "", retryAfter: null });
+    if (utf8Len(code) > maxCode) return setPhase({ kind: "error", code: "code_too_large", message: "", retryAfter: null });
+    if (utf8Len(stdin) > maxIn) return setPhase({ kind: "error", code: "stdin_too_large", message: "", retryAfter: null });
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setShare(null);
+    setPhase({ kind: "submitting" });
+    const sentCode = code;
+    try {
+      const created = await api.createRun(code, stdin, std);
+      let view: RunView;
+      if (created.state === "done") view = await api.getRun(created.id);
+      else {
+        setPhase({ kind: "waiting", run: null });
+        view = await watchRun(created.id, (v) => setPhase({ kind: "waiting", run: v }), ac.signal);
+      }
+      let trace: Trace | null = null;
+      if (view.trace_url) {
+        setPhase({ kind: "loading_trace", run: view });
+        trace = await api.trace(view.trace_url);
+      }
+      if (ac.signal.aborted) return;
+      load(trace, view, trace ? parseStepParam(new URLSearchParams(location.search).get("step"), trace.steps.length) : 0);
+      setPhase({ kind: "done", run: view, trace, code: sentCode });
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      const err = e instanceof ApiError ? e : new ApiError(0, "unknown", String(e));
+      clear();
+      setPhase({ kind: "error", code: err.code, message: err.message, retryAfter: err.retryAfter });
+    }
+  }, [code, stdin, std, config, phase.kind, load, clear]);
+
+  const cancel = () => {
+    abortRef.current?.abort();
+    setPhase({ kind: "idle" });
+  };
+
+  const doShare = async () => {
+    if (phase.kind !== "done" || !phase.run.id) return;
+    setSharing(true);
+    try {
+      const s = await api.share(phase.run.id);
+      rememberShare({ slug: s.slug, token: s.delete_token, created: new Date().toISOString() });
+      setShare(s);
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError(0, "unknown", String(e));
+      setPhase({ kind: "error", code: err.code, message: err.message, retryAfter: err.retryAfter });
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const busy = phase.kind === "submitting" || phase.kind === "waiting" || phase.kind === "loading_trace";
+  const diagnostics = useMemo(
+    () => (phase.kind === "done" && phase.run.result?.trace_status === "compile_error" ? parseGccErrors(phase.run.result.error ?? phase.trace?.error) : []),
+    [phase],
+  );
+  const stale = phase.kind === "done" && phase.code !== code;
+  const readOnly = config?.read_only ?? false;
+
+  return (
+    <div className="page">
+      <Header>
+        <label className="sel">
+          <span className="sr-only">{t("editor.examples")}</span>
+          <select
+            value=""
+            onChange={(e) => {
+              const ex = EXAMPLES.find((x) => x.id === e.target.value);
+              if (!ex) return;
+              setCode(ex.code);
+              setStdin(ex.stdin);
+              setPhase({ kind: "idle" });
+              clear();
+            }}
+          >
+            <option value="">{t("editor.examples")}</option>
+            {EXAMPLES.map((ex) => (
+              <option key={ex.id} value={ex.id}>
+                {t(`example.${ex.id}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {config && config.std_options.length > 1 && (
+          <label className="sel">
+            <span className="sr-only">{t("editor.std")}</span>
+            <select value={std ?? config.default_std} onChange={(e) => setStd(e.target.value)} title={t("editor.std")}>
+              {config.std_options.map((s) => (
+                <option key={s} value={s}>
+                  {s.replace("c++", "C++")}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {busy ? (
+          <button onClick={cancel}>{t("editor.cancel")}</button>
+        ) : (
+          <button className="primary" onClick={run} disabled={readOnly} title={t("editor.run_title")}>
+            {t("editor.run")}
+          </button>
+        )}
+        <button onClick={doShare} disabled={phase.kind !== "done" || sharing || readOnly || stale}>
+          {t("editor.share")}
+        </button>
+      </Header>
+
+      {readOnly && <div className="banner warn">{t("err.read_only")}</div>}
+
+      <main className={"split" + (wide ? " wide" : "")}>
+        <section className="left">
+          <div className="panel editor-panel">
+            <h2>
+              {t("panel.editor")}
+              <button className="mini" onClick={() => setWide(!wide)} title={t(wide ? "editor.expand" : "editor.collapse")}>
+                {wide ? "»" : "«"}
+              </button>
+            </h2>
+            <div className="editor-box">
+              <CodeEditor value={code} onChange={setCode} diagnostics={diagnostics} onRun={run} />
+            </div>
+          </div>
+          <div className="panel">
+            <h2>{t("panel.stdin")}</h2>
+            <textarea className="stdin" value={stdin} onChange={(e) => setStdin(e.target.value)} spellCheck={false} aria-label={t("panel.stdin")} placeholder={t("editor.stdin_placeholder")} />
+          </div>
+          <FooterLinks />
+        </section>
+
+        <section className="right">
+          {stale && <div className="banner info">{t("editor.stale")}</div>}
+          <Status phase={phase} />
+          {phase.kind === "done" && <Outcome run={phase.run} trace={phase.trace} feedbackTarget={phase.run.id ? { run_id: phase.run.id } : undefined} />}
+        </section>
+      </main>
+      {share && <ShareDialog share={share} onClose={() => setShare(null)} />}
+    </div>
+  );
+}
+
+function Status({ phase }: { phase: Phase }) {
+  const { t } = useI18n();
+  switch (phase.kind) {
+    case "idle":
+      return (
+        <div className="empty">
+          <h3>{t("home.title")}</h3>
+          <p>{t("home.body")}</p>
+          <ul>
+            <li>{t("home.tip1")}</li>
+            <li>{t("home.tip2")}</li>
+            <li>{t("home.tip3")}</li>
+          </ul>
+        </div>
+      );
+    case "submitting":
+      return <div className="status">{t("status.submitting")}</div>;
+    case "waiting": {
+      const r = phase.run;
+      if (r?.state === "running") return <div className="status">{t("status.running")}</div>;
+      if (r && r.queue_position) return <div className="status">{t("status.queued_pos", { pos: r.queue_position })}</div>;
+      return <div className="status">{t("status.queued")}</div>;
+    }
+    case "loading_trace":
+      return <div className="status">{t("status.loading_trace")}</div>;
+    case "error":
+      return (
+        <div className="banner err" role="alert">
+          <b>{errorText(t, phase.code, phase.message)}</b>
+          {phase.retryAfter ? <div>{t("err.retry_after", { s: phase.retryAfter })}</div> : null}
+        </div>
+      );
+    default:
+      return null;
+  }
+}

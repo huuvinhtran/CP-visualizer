@@ -1,5 +1,5 @@
 // Trang chính: editor + stdin bên trái, kết quả/trình xem bên phải.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, watchRun } from "../lib/api";
 import type { AppConfig, RunView, ShareCreated, Trace } from "../lib/types";
 import { useViewer } from "../lib/store";
@@ -66,6 +66,16 @@ export function EditorPage() {
     };
   }, [code, stdin, std, initial]);
 
+  // Màn hình hẹp: kết quả nằm dưới editor, cuộn tới đó sau khi kết quả đã vẽ xong. Cuộn trong
+  // requestAnimationFrame ngay sau setPhase thì đôi khi chạy trước lúc React vẽ, trang còn ngắn
+  // nên gần như không cuộn được (test mobile.spec lúc đỏ lúc xanh).
+  const scrollToResult = useRef(false);
+  useLayoutEffect(() => {
+    if (phase.kind !== "done" || !scrollToResult.current) return;
+    scrollToResult.current = false;
+    if (window.matchMedia("(max-width: 820px)").matches) rightRef.current?.scrollIntoView({ block: "start" });
+  }, [phase]);
+
   const run = useCallback(async () => {
     if (phase.kind === "submitting" || phase.kind === "waiting" || phase.kind === "loading_trace") return;
     const maxCode = config?.max_code_bytes ?? 65536;
@@ -99,10 +109,8 @@ export function EditorPage() {
       }
       if (!live()) return;
       load(trace, view, 0);
+      scrollToResult.current = true;
       setPhase({ kind: "done", run: view, trace, code: sentCode, stdin: sentStdin });
-      // màn hình hẹp: kết quả nằm dưới editor, cuộn tới đó
-      if (window.matchMedia("(max-width: 820px)").matches)
-        requestAnimationFrame(() => rightRef.current?.scrollIntoView({ block: "start" }));
     } catch (e) {
       if (ac.signal.aborted) return;
       const err = e instanceof ApiError ? e : new ApiError(0, "unknown", String(e));

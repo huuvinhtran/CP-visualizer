@@ -98,7 +98,8 @@ test.describe("điều hướng", () => {
   });
 
   test("nhảy tới lần đổi kế tiếp / trước đó của biến", async ({ page }) => {
-    // total: 0 (bước 1) → 1 (bước 6) → 3 (bước 8), rồi không đổi nữa
+    // total chưa có ở bước 1 (dòng khai báo chưa chạy), = 0 ở bước 2 → 1 (bước 6) → 3 (bước 8)
+    await page.keyboard.press("ArrowRight");
     const row = page.locator("table.vars tr", { has: page.locator("td.k", { hasText: /^total/ }) }).first();
     const next = row.getByRole("button", { name: "Lần đổi kế tiếp của total" });
     const prev = row.getByRole("button", { name: "Lần đổi trước của total" });

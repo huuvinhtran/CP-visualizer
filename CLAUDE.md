@@ -42,6 +42,9 @@ samples/                          # code CP mẫu + input
 tests/test_cpviz.py               # test hồi quy engine
 tools/package_skill.py            # đóng gói skill thành file .skill tự chứa
 docs/                             # lộ trình, phạm vi MVP, nghiên cứu, công cụ Claude
+  feature-map.md                  #   bản đồ tính năng: luồng người dùng -> file -> cách tái hiện
+specs/NNN-ten-tinh-nang/          # spec.md, plan.md, tasks.md (quy trình kiểu Spec Kit)
+.claude/skills/verify-app/        # skill tự kiểm chứng: test + bật app + bấm thử + đọc log
 ```
 
 ## Lệnh thường dùng
@@ -73,6 +76,47 @@ Yêu cầu: Python 3.10+, g++, gdb có Python (Ubuntu: `apt install g++ gdb`). K
   thứ worker gửi về là dữ liệu không tin cậy, API kiểm tra lại (api/README.md).
 - detect() chạy trên máy API với code không tin cậy: luật mới phải giữ chi phí gần tuyến tính
   (`engine/tests/test_detect_hardening.py`).
+
+## Cách làm việc với AI (bắt buộc cho mọi phiên Claude/agent)
+
+Nguồn: 4 video về vibe coding mà chủ dự án chọn (GitHub Spec Kit; series của Lauren Tan,
+kỹ sư SpaceX/Cursor). Mục tiêu: repo không thành "đống chắp vá" khi phần lớn code do AI viết.
+
+1. **Spec trước, code sau.** Tính năng mới (một bước lộ trình, một màn hình, một endpoint)
+   bắt đầu bằng `specs/NNN-ten-tinh-nang/` gồm `spec.md` (cái gì, vì sao, tiêu chí nghiệm
+   thu), `plan.md` (thiết kế, file nào), `tasks.md` (việc nhỏ có mã T001…, tick khi xong).
+   Chưa có spec được duyệt thì chưa viết code. Mẫu: `specs/006-ai-explanation/`.
+2. **Sửa lỗi: tìm nguyên nhân gốc trước.** Tái hiện lỗi (test đỏ hoặc các bước trong
+   `docs/feature-map.md`), ghi nguyên nhân vào mô tả PR, rồi mới sửa. Không vá triệu chứng.
+3. **Một tính năng = một thư mục.** Code mới của một tính năng (logic, dữ liệu, giao diện,
+   test) nằm chung một thư mục: `api/cpviz_api/<tinh_nang>/`, `web/src/features/<tinh-nang>/`.
+   Không rải code của tính năng sang thư mục khác; chỉ nối vào chỗ có sẵn (router, `App.tsx`)
+   bằng vài dòng. Code cũ chưa theo kiểu này: không di chuyển hàng loạt, chỉ gom lại khi đang
+   sửa đúng phần đó.
+4. **Không viết comment lặp lại code.** Cấm comment kiểu `// tăng count lên 1`,
+   `// hàm này gửi tin`, `// đừng xoá nha`. Comment chỉ để ghi *vì sao* (ràng buộc bảo mật,
+   giới hạn ngoài, nguồn số liệu) mà đọc code không thấy được. Comment sai lệch làm các
+   phiên AI sau hiểu sai, nên khi sửa code thì sửa hoặc xoá comment đi kèm.
+5. **Nhắc lần 2 thì thành luật tự động.** Lỗi nào phải nhắc AI lần thứ hai thì biến thành
+   kiểm tra chạy trên CI (test, lint, script trong `.github/workflows/`) thay vì thêm câu dặn.
+   Ghi luật mới vào bảng "Luật đã tự động hoá" dưới đây.
+6. **Tự kiểm chứng trước khi báo xong.** Thay đổi đụng tới hành vi app thì làm theo skill
+   `verify-app` (`.claude/skills/verify-app/SKILL.md`): chạy test, bật app, tự bấm luồng chính
+   bằng Playwright, đọc log. Báo kết quả thật (kể cả lỗi), không báo "chắc chạy được".
+7. **Bản đồ tính năng luôn đúng.** Thêm hoặc đổi một luồng người dùng thì cập nhật
+   `docs/feature-map.md` trong cùng PR.
+8. **Bộ chấm ẩn danh.** Bộ dữ liệu dùng để chấm chất lượng AI (ví dụ bộ chuẩn giải thích ở
+   bước 6) đặt tên tự nhiên, không chứa chữ `eval`, `test_ai`, `benchmark` trong đường dẫn
+   hay nội dung gửi cho model, để model không nhận ra mình đang bị chấm.
+
+### Luật đã tự động hoá
+
+| Luật | Kiểm tra ở |
+|---|---|
+| Luật nhận diện mới có mẫu + dòng `EXPECTED` | `tests/test_cpviz.py` (CI `engine.yml`) |
+| `detect()` gần tuyến tính với code xấu | `engine/tests/test_detect_hardening.py` |
+| Chuỗi giao diện nằm trong file ngôn ngữ, đủ vi/en | `web/src/__tests__/i18n.test.ts` |
+| Luồng chính trên app chạy thật | `web/e2e/` (CI `web.yml`, job e2e) |
 
 ## Lộ trình
 

@@ -11,11 +11,13 @@ sandbox/
     jail.py         API phía host: run_in_jail(...) -> JailResult
     job.py          run_trace_job(code, stdin): biên dịch + trace trong jail
     limits.py       giới hạn mặc định (TRACE_LIMITS, RUN_LIMITS)
-    __main__.py     CLI: check / trace
+    __main__.py     CLI: check / trace / cleanup
   smoke_engine/     engine tối giản, chỉ dùng trong vài bài test sandbox
   tests/
-    hostile/        13 chương trình phá hoại + 1 bài hợp lệ (đệ quy sâu)
-    test_sandbox.py 26 bài test (6 bài chạy engine thật trong jail)
+    hostile/        14 chương trình phá hoại + 1 bài hợp lệ (đệ quy sâu)
+    test_sandbox.py 32 bài test (9 bài chạy engine thật trong jail)
+    stress/         3 bộ kiểm tra chạy tay (~7 phút): code kiểu thi, phá hoại dưới gdb,
+                    chạy song song / worker bị giết
 ../worker/Dockerfile  image worker (Ubuntu 24.04 + g++ + gdb + libseccomp2)
 ```
 
@@ -25,17 +27,41 @@ Cần Linux, quyền root, `g++`, `gdb`, `python3` ≥ 3.12, `libseccomp2`.
 
 ```bash
 cd sandbox
-sudo python3 -m pytest tests -v                 # 26 bài test, khoảng 40–60 giây
+sudo python3 -m pytest tests -v                 # 32 bài test, khoảng 50–60 giây
 sudo python3 -m cpviz_sandbox check             # tự kiểm tra nhanh
+sudo python3 -m cpviz_sandbox cleanup           # dọn cgroup/thư mục job sót lại sau sự cố
 sudo python3 -m cpviz_sandbox trace /đường/dẫn/main.cpp --input /đường/dẫn/input.txt
+
+# Kiểm tra toàn diện (chạy tay, nên chạy lại trên máy production trước beta):
+sudo python3 tests/stress/cp_cases.py           # 42 ca code kiểu thi, ~2 phút
+sudo python3 tests/stress/hostile_cases.py      # 26 ca phá hoại dưới gdb, ~2 phút
+sudo python3 tests/stress/concurrency_cases.py  # song song, 40 lượt liền, worker bị giết, ~3 phút
 ```
 
 Trong code:
 
 ```python
-from cpviz_sandbox.job import run_trace_job
+from cpviz_sandbox import cleanup_stale
+from cpviz_sandbox.job import normalize_newlines, run_trace_job
+
+cleanup_stale()                         # khi worker khởi động (và định kỳ): an toàn khi đang có job
 r = run_trace_job(code, stdin)          # {"status", "trace", "program_stdout", "sandbox", ...}
 ```
+
+`status` của job:
+
+| status | Nghĩa | Có trace? |
+|---|---|---|
+| `ok` | Có trace hợp lệ. Kết quả của chương trình nằm ở `trace["status"]`: `finished`, `compile_error`, `runtime_error` (kể cả vượt giới hạn output: SIGXFSZ), `timeout`, `step_limit`, `tracer_error` | có |
+| `memory_limit` | cgroup OOM-kill (chương trình dùng quá 1 GiB) | có thể có trace một phần |
+| `rejected` | Chưa chạy: code/input quá 64 KiB, không phải chuỗi, hoặc chứa ký tự Unicode hỏng (`\ud800`); xem `reason` | không |
+| `invalid_trace` | Trace không qua `validate_trace` (bị làm giả hoặc hỏng) | không |
+| `timeout`, `cpu_limit`, `output_limit`, `runtime_error` | Cả jail bị dừng trước khi engine ghi được trace | không |
+| `engine_error`, `sandbox_error` | Lỗi phía hệ thống | không |
+
+`run_trace_job` đổi CRLF và CR đơn lẻ thành LF trước khi chạy (engine và g++ đều hiểu xuống
+dòng như vậy). **API phải gọi `normalize_newlines` trên code và input trước khi lưu và trước
+khi tự kiểm tra lại trace**, nếu không trace của code dán từ Windows sẽ bị coi là giả.
 
 ## Các lớp bảo vệ
 
@@ -43,7 +69,7 @@ r = run_trace_job(code, stdin)          # {"status", "trace", "program_stdout", 
 |---|---|
 | PID namespace + pid 1 riêng | Không thấy và không đụng được tiến trình máy chủ; pid 1 thoát là mọi tiến trình con chết theo |
 | Network namespace | Không ra mạng ngoài, không gọi được Redis/DB nội bộ, không có DNS |
-| Mount namespace + chroot | Chỉ thấy `/usr` (chỉ đọc), `/etc` tối thiểu, `/dev` vô hại, `/box` và `/tmp` là tmpfs có giới hạn |
+| Mount namespace + chroot | Chỉ thấy `/usr` (chỉ đọc), `/etc` tối thiểu, `/dev` vô hại, `/box` và `/tmp` là tmpfs giới hạn dung lượng và số file (`nr_inodes`, mặc định 4096) |
 | Bỏ quyền root + `no_new_privs` | Chạy bằng uid 65534, không setuid hay mount được |
 | seccomp (libseccomp, gọi qua ctypes) | Chặn mount, unshare, bpf, io_uring, kexec, module… `clone3` trả ENOSYS. **Không** chặn ptrace vì gdb cần |
 | cgroup (v2, dự phòng v1) | Tổng RAM (gồm cả tmpfs) và số tiến trình của cả jail |
@@ -77,6 +103,42 @@ Schema (bước 2), và frontend chỉ được hiển thị bằng `textContent
 | **Bài hợp lệ:** đệ quy 1 triệu tầng | `ok` | 0,10 s |
 | **Bài hợp lệ:** trace gdb có `std::vector` | `ok`, pretty-printer STL đọc được | 1,0–1,4 s, 185–220 MB |
 
+## Kiểm tra toàn diện ngày 09/12/2026
+
+Chạy trên máy cgroup v1 (Linux 6.18, 2 vCPU, 8 GB), qua đúng đường `run_trace_job` (code
+chạy dưới gdb như production). Ba bộ kiểm tra nằm ở `tests/stress/`.
+
+- **42 ca code kiểu thi:** 11 bài mẫu, `freopen("BAI.INP")`, `#define int long long`,
+  `#pragma GCC optimize/target`, `long long` 10^18 (ghi dạng chuỗi), mảng toàn cục 10^6,
+  `while (cin >> x)`, scanf/printf, map/set/vector 2D, lambda, comment tiếng Việt, CRLF,
+  input rỗng, `__int128`, lỗi dịch, chia 0, truy cập con trỏ rỗng, assert, vòng lặp vô hạn,
+  quá 3.000 bước, đệ quy 10^5 tầng, đúng/vượt 64 KiB code và input. Output so với chạy thẳng.
+- **26 ca phá hoại dưới gdb:** `#include` chính nó, hàng nghìn lỗi dịch qua macro, template
+  lồng sâu, constexpr chạy lâu, `#include "/etc/shadow"`, fork bomb, 10.000 thread, xin 3 GB,
+  ăn RAM dần, in vô hạn, làm đầy `/box`, hết inode, `kill(-1)`, giết gdb, sleep mãi, tiến
+  trình nền sống sót, ghi đè `trace.json` liên tục, symlink `trace.json` → `/etc/passwd`,
+  ptrace tracer, ghi vào `/engine`, mạng/DNS, con trỏ vòng, map 10^5, vector 2000×2000,
+  trace lớn, DFS 10^4 tầng. Sau mỗi ca: không còn tiến trình uid 65534, cgroup, mount hay
+  thư mục job nào.
+- **Song song và sự cố:** 3 và 6 lượt cùng lúc đều đúng (~80 lượt/phút trên 2 vCPU); lượt hợp
+  lệ vẫn đúng khi chạy cạnh 4 lượt phá hoại; 40 lượt liền không rò fd; worker hoặc outer bị
+  SIGKILL giữa chừng thì jail chết theo, phần sót được `cleanup_stale()` dọn.
+
+Lỗi tìm ra và đã sửa (mỗi lỗi một commit kèm test):
+
+| Lỗi | Trước | Sau |
+|---|---|---|
+| Code/input có CRLF hoặc CR đơn lẻ | `invalid_trace` | chuẩn hoá về LF, trace giống hệt bản LF |
+| Chuỗi chứa `\ud800` (JSON cho phép) | `run_trace_job` ném `UnicodeEncodeError` | `rejected` |
+| Chương trình xin 3 GB RAM | `ok` + trace `finished`, output rỗng | `memory_limit` + trace `runtime_error` tại đúng dòng |
+| In vô hạn ra stdout | `/tmp` đầy trước, `tracer_error` | SIGXFSZ ở 20 MiB, `runtime_error` "vượt giới hạn output" |
+| Vòng lặp ngay đầu `main` sau bước cuối | breakpoint `main` sót lại, chạy chậm tới hết 10 s | chạy tốc độ thật (engine) |
+| Tạo hàng triệu file rỗng | ăn ~1 GB RAM của jail | ENOSPC ở ~4.095 file, ~9 MB |
+| Worker/outer bị SIGKILL | sót cgroup và thư mục job | `cleanup_stale()` |
+
+Docker không chạy được trên máy này (registry bị chặn); CI job `docker` kiểm tra lại trong
+container `--privileged` trên cgroup v2.
+
 ## Engine thật (bước 2, đã ghép)
 
 `run_trace_job` mặc định dùng engine thật `engine/cpviz_engine` (trong ảnh Docker:
@@ -109,5 +171,14 @@ và ghi thêm `/box/program_stdout.txt`.
   ghi lại các syscall mà g++ và gdb thực sự dùng.
 - `RLIMIT_NPROC` tính theo uid trên toàn máy. Nếu chạy nhiều job song song mà không có
   cgroup, hãy cho mỗi slot worker một uid riêng (tham số `uid=`).
+- Chương trình và tracer dùng chung uid và chung `/tmp`, nên code cố ý làm đầy `/tmp` hoặc ghi
+  đè file của tracer làm lượt của chính nó ra `tracer_error`/`invalid_trace`. Không ảnh hưởng
+  lượt khác hay máy chủ; chấp nhận cho MVP.
+- Tiến trình nền (fork rồi không thoát) giữ pipe của gdb nên lượt kéo dài tới ~23 giây dù
+  `main` đã xong; vẫn trong hạn 30 giây.
+- Mỗi jail tối đa 64 tiến trình/luồng (cgroup `pids`), gồm cả g++, gdb và tracer: chương
+  trình chỉ tạo được khoảng 15 thread. Đủ cho CP.
+- Đệ quy sâu (DFS 10^4 tầng) mất ~10 giây cho ~2.400 bước, vì mỗi bước ghi tới 40 frame;
+  tối ưu thuộc engine.
 - Biên dịch `bits/stdc++.h` chiếm khoảng 1 giây trên mỗi lượt. Có thể dùng precompiled
   header làm sẵn trong image để giảm.

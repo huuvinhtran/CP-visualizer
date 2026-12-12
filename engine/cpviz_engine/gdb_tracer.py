@@ -558,7 +558,12 @@ SIGNAL_TEXT = {
     "SIGILL": "lệnh máy không hợp lệ",
     "SIGKILL": "bị dừng do vượt giới hạn tài nguyên",
     "SIGXCPU": "vượt giới hạn thời gian CPU",
+    "SIGXFSZ": "in ra hoặc ghi file quá nhiều (vượt giới hạn output)",
 }
+# Chương trình bị giết bằng tín hiệu không bắt được (SIGKILL), gdb không dừng lại mà chỉ
+# báo "đã thoát" không có mã thoát. Trong sandbox, đó thường là OOM killer của cgroup.
+KILLED_TEXT = ("Lỗi khi chạy: chương trình bị hệ thống dừng đột ngột (thường do dùng quá "
+               "nhiều bộ nhớ)")
 
 
 def user_pcs(symtab):
@@ -594,6 +599,10 @@ def main():
     gdb.execute("handle SIGINT stop print nopass", to_string=True)
     gdb.execute("break main", to_string=True)
     gdb.execute(f"run < {CFG['input_file']} > {STDOUT_FILE}", to_string=True)
+    # Xoá ngay breakpoint `main`: nó có thể nằm trong thân vòng lặp (vd. `while (true)` mà
+    # thân ở dòng sau), và nếu còn thì khi hết số bước chương trình vẫn dừng mỗi vòng thay
+    # vì chạy tốc độ thật, nên in vô hạn không kịp chạm giới hạn output trước time limit.
+    gdb.execute("delete", to_string=True)
 
     progress = open(PROGRESS_FILE, "w") if PROGRESS_FILE else None
     steps, prev_flat = [], {}
@@ -688,6 +697,11 @@ def main():
     done.set()
     if status == "step_limit" and stops.signal == "SIGINT":
         status = "timeout"
+    if status in ("finished", "step_limit") and stops.exited and stops.exit_code is None:
+        # Thoát mà không có mã thoát = bị tín hiệu giết (vd. SIGKILL khi tràn bộ nhớ). Trước
+        # đây trace ghi "finished" nên người dùng thấy "chạy xong" với output rỗng.
+        status, error = "runtime_error", KILLED_TEXT
+        stopped_line = steps[-1]["line"] if steps else None
     out, out_truncated = read_stdout()
     line_counts = {}
     for s in steps:

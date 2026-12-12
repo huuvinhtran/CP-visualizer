@@ -16,6 +16,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from dataclasses import dataclass, field
 
@@ -153,7 +154,7 @@ def run_in_jail(argv: list[str], *, files: dict | None = None, stdin: bytes | No
             "argv": list(argv), "env": env or {}, "uid": uid, "root": root,
             "out_dir": out_dir, "files": file_specs, "stdin_name": stdin_name,
             "outputs": wanted, "ro_binds": binds, "limits": limits.to_dict(),
-            "box_mb": limits.box_mb, "tmp_mb": limits.tmp_mb,
+            "box_mb": limits.box_mb, "tmp_mb": limits.tmp_mb, "inodes": limits.inodes,
             "cgroup_name": f"job-{job_id}", "require_cgroup": require_cgroup,
             "seccomp": seccomp,
         }
@@ -238,3 +239,63 @@ def bootstrap_cgroup_v2(parent: str = "/sys/fs/cgroup/cpviz") -> bool:
     with open(os.path.join(parent, "cgroup.subtree_control"), "w") as f:
         f.write("+memory +pids")
     return True
+
+
+def _cgroup_job_dirs() -> list[str]:
+    ver = _jail_init.cgroup_version()
+    if ver == 2:
+        parents = ["/sys/fs/cgroup/cpviz"]
+    elif ver == 1:
+        parents = ["/sys/fs/cgroup/memory/cpviz", "/sys/fs/cgroup/pids/cpviz"]
+    else:
+        return []
+    out = []
+    for parent in parents:
+        try:
+            names = os.listdir(parent)
+        except OSError:
+            continue
+        out += [os.path.join(parent, n) for n in names if n.startswith("job-")]
+    return out
+
+
+def cleanup_stale(jobs_dir: str | None = None, min_age_s: float = 120.0) -> dict:
+    """Dọn phần sót lại khi worker hoặc tiến trình outer bị giết giữa chừng.
+
+    - cgroup `job-*` không còn tiến trình nào và đã tạo hơn `min_age_s` giây (outer bị
+      SIGKILL trước khi kịp xoá; jail bên trong đã chết theo PDEATHSIG);
+    - thư mục job trong `jobs_dir` cũ hơn `min_age_s` giây (tiến trình Python gọi
+      run_in_jail bị giết nên không tới được `finally`).
+    Mount của jail nằm trong mount namespace riêng của outer nên tự mất theo outer.
+
+    An toàn khi đang có job khác chạy: một job sống luôn có tiến trình trong cgroup và
+    không kéo dài quá wall_s + 15 giây. Nên gọi khi worker khởi động và định kỳ sau đó.
+    """
+    now = time.time()
+    removed = {"cgroups": 0, "job_dirs": 0}
+    for path in _cgroup_job_dirs():
+        try:
+            if now - os.stat(path).st_mtime < min_age_s:
+                continue
+            with open(os.path.join(path, "cgroup.procs")) as f:
+                if f.read().strip():
+                    continue
+            os.rmdir(path)
+            removed["cgroups"] += 1
+        except OSError:
+            pass
+    base = jobs_dir or os.path.join(tempfile.gettempdir(), "cpviz-jobs")
+    try:
+        names = os.listdir(base)
+    except OSError:
+        names = []
+    for name in names:
+        path = os.path.join(base, name)
+        try:
+            if now - os.lstat(path).st_mtime < min_age_s:
+                continue
+        except OSError:
+            continue
+        shutil.rmtree(path, ignore_errors=True)
+        removed["job_dirs"] += not os.path.exists(path)
+    return removed

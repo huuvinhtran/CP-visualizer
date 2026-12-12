@@ -126,6 +126,17 @@ def test_disk_fill_is_capped(binaries):
     assert int(m.group(2)) <= RUN_LIMITS.box_mb
 
 
+def test_inode_fill_is_capped(binaries):
+    # Không có nr_inodes, hàng triệu file rỗng ăn gần hết RAM của jail (đo: ~1 GB).
+    r = run_bin(binaries, "inode_fill")
+    m = re.search(rb"tmp=(\d+) box=(\d+)", r.stdout)
+    assert m, (r.verdict, r.stdout, r.stderr)
+    assert 0 < int(m.group(1)) <= RUN_LIMITS.inodes and 0 < int(m.group(2)) <= RUN_LIMITS.inodes
+    assert b"No space left" in r.stderr
+    assert r.mem_peak_bytes is None or r.mem_peak_bytes < 64 * 2**20
+    assert r.wall_s < 2
+
+
 def test_compile_bomb_is_stopped():
     r = run_in_jail(["g++", "-c", "bomb.cpp", "-o", "bomb.o"],
                     files={"bomb.cpp": _read("compile_bomb.cpp")},
@@ -324,7 +335,124 @@ def test_forged_trace_is_rejected(tmp_path):
     assert r["trace"] is None and "html" in r["trace_error"]
 
 
+# ------------------------------------- tìm ra khi test bước 3 (09/12/2026) ----
+
+def test_windows_line_endings_are_normalized():
+    # Code và input dán từ Windows (CRLF) hay CR đơn lẻ từng bị báo invalid_trace: engine
+    # đọc file ở chế độ text nên trace["code"] khác code đã gửi.
+    code = SUM_CODE.replace("\n", "\r\n")
+    r = run_trace_job(code, "4\r\n1 2 3 4\r\n")
+    assert r["status"] == "ok", r
+    t = r["trace"]
+    assert t["code"] == SUM_CODE and t["input"] == "4\n1 2 3 4\n"
+    assert r["program_stdout"] == "10\n"
+    r = run_trace_job("int main() {\r    return 0;\r}\r")
+    assert r["status"] == "ok", r
+    assert r["trace"]["status"] == "finished"
+
+
+def test_lone_surrogate_is_rejected_not_raised():
+    # JSON cho phép "\ud800"; trước đây run_trace_job ném UnicodeEncodeError (làm sập worker).
+    r = run_trace_job("int main() {} // \ud800\n")
+    assert r["status"] == "rejected" and "Unicode" in r["reason"]
+    r = run_trace_job(SUM_CODE, "\udfff")
+    assert r["status"] == "rejected"
+    assert run_trace_job(b"int main() {}")["status"] == "rejected"
+
+
+MEM_HOG = """#include <vector>
+#include <iostream>
+int main() {
+    std::vector<char> v(3000000000LL, 1);
+    std::cout << (int)v[12345];
+}
+"""
+
+
+def test_memory_limit_reported_with_partial_trace():
+    # Từng bị báo status "ok" + trace "finished" (output rỗng) dù cgroup đã OOM-kill.
+    r = run_trace_job(MEM_HOG)
+    assert r["status"] == "memory_limit", r["status"]
+    assert r["sandbox"]["oom_killed"] is True
+    t = r["trace"]
+    assert t is not None and t["status"] == "runtime_error" and t["stopped_line"] == 4
+    ok = run_trace_job(MEM_HOG.replace("3000000000LL", "300000000"))  # 300 MB: hợp lệ
+    assert ok["status"] == "ok" and ok["trace"]["status"] == "finished", ok["status"]
+
+
+def test_endless_output_is_output_limit_not_tracer_error():
+    # Từng làm đầy /tmp (64 MB) trước khi chạm RLIMIT_FSIZE (64 MiB), tracer không ghi được
+    # trace và báo tracer_error ("No space left on device").
+    code = "#include <iostream>\nint main() {\n    while (true)\n        std::cout << 1234567890;\n}\n"
+    r = run_trace_job(code)
+    assert r["status"] == "ok", r["status"]
+    t = r["trace"]
+    assert t["status"] == "runtime_error" and "SIGXFSZ" in t["error"], t["error"]
+    assert t["stopped_line"] == 4 and t["stdout_truncated"] is True
+    assert len(r["program_stdout"]) == 64 * 1024
+    assert r["sandbox"]["wall_s"] < 15
+
+
 # ---------------------------------------------------------- dọn dẹp ----
+
+def _outer_pids():
+    pids = []
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                with open(f"/proc/{d}/cmdline", "rb") as f:
+                    args = f.read().split(b"\0")
+            except OSError:
+                continue
+            # Chỉ khớp `python ... /đường/dẫn/_jail_init.py config.json`, không khớp shell nào
+            # tình cờ có chuỗi này trong dòng lệnh.
+            if (b"python" in os.path.basename(args[0])
+                    and any(a.endswith(b"/_jail_init.py") for a in args[1:5])):
+                pids.append(int(d))
+    return pids
+
+
+def test_cleanup_stale_after_outer_killed(binaries):
+    from cpviz_sandbox import cleanup_stale
+    from cpviz_sandbox.jail import _cgroup_job_dirs
+
+    # Outer bị SIGKILL giữa chừng (vd. OOM killer của máy): jail chết theo PDEATHSIG nhưng
+    # cgroup của job ở lại. cleanup_stale phải dọn được, và không đụng job đang chạy.
+    box = {}
+    th = threading.Thread(target=lambda: box.setdefault("r", run_bin(binaries, "sleep_forever")))
+    th.start()
+    for _ in range(100):
+        if _cgroup_job_dirs() and _outer_pids():
+            break
+        time.sleep(0.05)
+    time.sleep(0.3)
+    for pid in _outer_pids():
+        os.kill(pid, 9)
+    th.join(timeout=30)
+    assert box["r"].infra_error, box["r"]
+    time.sleep(0.5)
+    assert not host_procs_of_uid(), "jail phải chết theo outer"
+    left = _cgroup_job_dirs()
+
+    assert left, "outer bị giết thì cgroup phải còn sót (điều cần dọn)"
+
+    live = {}
+    th = threading.Thread(target=lambda: live.setdefault(
+        "r", run_bin(binaries, "sleep_forever", limits=RUN_LIMITS.with_(wall_s=2.0))))
+    th.start()
+    running = []
+    for _ in range(100):
+        running = [p for p in _cgroup_job_dirs() if p not in left]
+        if running and host_procs_of_uid():
+            break
+        time.sleep(0.05)
+    assert running and host_procs_of_uid(), "job thứ hai phải đang chạy"
+    removed = cleanup_stale(min_age_s=0)  # đang có job chạy song song
+    assert all(os.path.isdir(p) for p in running), "không được xoá cgroup của job đang chạy"
+    th.join()
+    assert live["r"].verdict == "timeout" and not live["r"].infra_error, live["r"].summary()
+    assert removed["cgroups"] == len(left)
+    assert not _cgroup_job_dirs()
 
 def test_zz_nothing_left_behind():
     assert_no_leftovers()

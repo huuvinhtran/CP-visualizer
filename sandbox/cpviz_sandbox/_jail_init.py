@@ -28,6 +28,7 @@ import signal
 import stat
 import sys
 import time
+import warnings  # noqa: F401  nạp trước chroot: Python 3.14 nạp module này muộn (xem jail._init_python)
 
 libc = ctypes.CDLL(None, use_errno=True)
 
@@ -262,9 +263,14 @@ def build_root(cfg):
 
     # Vùng ghi được: tmpfs có giới hạn dung lượng.
     os.mkdir(p("tmp"))
-    mount("tmpfs", p("tmp"), "tmpfs", MS_NOSUID | MS_NODEV, f"size={cfg['tmp_mb']}m,mode=1777")
+    # nr_inodes: tạo hàng triệu file rỗng không tốn dung lượng nhưng tốn RAM kernel (từng
+    # ăn gần hết 1 GiB của jail); giới hạn số file để bị chặn sớm bằng ENOSPC.
+    inodes = int(cfg.get("inodes", 4096))
+    mount("tmpfs", p("tmp"), "tmpfs", MS_NOSUID | MS_NODEV,
+          f"size={cfg['tmp_mb']}m,nr_inodes={inodes},mode=1777")
     os.mkdir(p("box"))
-    mount("tmpfs", p("box"), "tmpfs", MS_NOSUID | MS_NODEV, f"size={cfg['box_mb']}m,mode=0755")
+    mount("tmpfs", p("box"), "tmpfs", MS_NOSUID | MS_NODEV,
+          f"size={cfg['box_mb']}m,nr_inodes={inodes},mode=0755")
     os.chown(p("box"), uid, uid)
 
     for src, dst in cfg.get("ro_binds", []):

@@ -2,19 +2,22 @@
 
     python3 -m cpviz_sandbox trace main.cpp [--input in.txt] [--engine DIR --entry trace_cpp.py]
     python3 -m cpviz_sandbox check          # tự kiểm tra: trace một bài mẫu nhỏ
+    python3 -m cpviz_sandbox cleanup        # dọn cgroup/thư mục job sót lại sau sự cố
+    python3 -m cpviz_sandbox agent          # nhận việc từ API qua HTTPS (bước 4, xem agent.py)
 
 Biến môi trường (đặt sẵn trong worker/Dockerfile):
     CPVIZ_ENGINE_DIR, CPVIZ_ENGINE_ENTRY  engine dùng mặc định
     CPVIZ_BOOTSTRAP_CGROUP=1              dựng cgroup v2 khi khởi động (trong container)
     CPVIZ_REQUIRE_CGROUP=1                từ chối chạy nếu không giới hạn được RAM/tiến trình
+    CPVIZ_API_URL, CPVIZ_WORKER_TOKEN     cho lệnh agent (xem agent.py)
 """
 import argparse
 import json
 import os
 import sys
 
-from .jail import bootstrap_cgroup_v2
-from .job import DEFAULT_ENGINE, run_trace_job
+from .jail import bootstrap_cgroup_v2, cleanup_stale
+from .job import DEFAULT_ENGINE, DEFAULT_ENTRY, run_trace_job
 
 SAMPLE = """#include <bits/stdc++.h>
 using namespace std;
@@ -36,14 +39,24 @@ def main(argv=None):
     t = sub.add_parser("trace", help="trace một file C++ trong sandbox")
     t.add_argument("source")
     t.add_argument("--input")
-    t.add_argument("--engine", default=os.environ.get("CPVIZ_ENGINE_DIR", DEFAULT_ENGINE))
-    t.add_argument("--entry", default=os.environ.get("CPVIZ_ENGINE_ENTRY", "smoke_trace.py"))
+    t.add_argument("--engine", default=DEFAULT_ENGINE)
+    t.add_argument("--entry", default=DEFAULT_ENTRY)
     sub.add_parser("check", help="tự kiểm tra sandbox + gdb")
+    sub.add_parser("cleanup", help="dọn cgroup/thư mục job sót lại khi worker bị giết giữa chừng")
+    sub.add_parser("agent", help="nhận việc từ API qua HTTPS, chạy trong sandbox, gửi kết quả về")
     args = ap.parse_args(argv)
 
     if os.environ.get("CPVIZ_BOOTSTRAP_CGROUP") == "1":
         bootstrap_cgroup_v2()
     require_cgroup = os.environ.get("CPVIZ_REQUIRE_CGROUP") == "1"
+
+    if args.cmd == "agent":
+        from .agent import main as agent_main
+        return agent_main()
+
+    if args.cmd == "cleanup":
+        print(json.dumps(cleanup_stale()))
+        return 0
 
     if args.cmd == "check":
         r = run_trace_job(SAMPLE, "3\n1 2 3\n", require_cgroup=require_cgroup)

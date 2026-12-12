@@ -2,9 +2,9 @@ name: sandbox
 
 on:
   push:
-    paths: ["sandbox/**", "worker/**", ".github/workflows/sandbox.yml"]
+    paths: ["sandbox/**", "worker/**", "engine/cpviz_engine/**", ".github/workflows/sandbox.yml"]
   pull_request:
-    paths: ["sandbox/**", "worker/**", ".github/workflows/sandbox.yml"]
+    paths: ["sandbox/**", "worker/**", "engine/cpviz_engine/**", ".github/workflows/sandbox.yml"]
   workflow_dispatch:
 
 jobs:

@@ -1,7 +1,7 @@
 // Màn hình kết quả/lỗi riêng cho từng trường hợp (api/README.md, "Trạng thái một lượt chạy").
 import type { ReactNode } from "react";
 import type { RunView, Trace } from "../lib/types";
-import { signalOf } from "../lib/diagnostics";
+import { abortReason, signalOf } from "../lib/diagnostics";
 import { useI18n, type MessageKey } from "../i18n";
 import { useViewer } from "../lib/store";
 import { findLine } from "../lib/trace";
@@ -47,12 +47,18 @@ export function ResultBanner({ run, trace }: { run: RunView; trace: Trace | null
           : r.stopped_line
             ? t("result.runtime_error_line", { line: r.stopped_line })
             : t("result.runtime_error");
-      items.push({
-        kind: "err",
-        title,
-        body: sigText && sigText !== key ? sigText : null,
-        pre: r.error,
-      });
+      // Câu lỗi của engine là tiếng Việt và lặp lại tiêu đề + mô tả tín hiệu: chỉ hiện khi
+      // không có mô tả theo ngôn ngữ, hoặc hiện riêng lý do (ngoại lệ / assert) nếu có.
+      const known = !!sigText && sigText !== key;
+      const reason = abortReason(r.error ?? trace?.error);
+      const pre = reason
+        ? reason.kind === "assert"
+          ? t("result.abort_assert", { expr: reason.expr })
+          : t("result.abort_exception", { type: reason.type }) + (reason.what ? "\n" + reason.what : "")
+        : known
+          ? null
+          : r.error;
+      items.push({ kind: "err", title, body: known ? sigText : null, pre });
     } else if (ts === "timeout")
       items.push({ kind: "err", title: r.stopped_line ? t("result.timeout_line", { line: r.stopped_line }) : t("result.timeout"), body: t("result.timeout_body"), extra: hot });
     else if (ts === "step_limit") items.push({ kind: "warn", title: t("result.step_limit", { steps: r.steps ?? trace?.steps.length ?? "?" }), body: t("result.step_limit_body") });

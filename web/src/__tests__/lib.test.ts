@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, test } from "vitest";
 import { callMarks, findChange, findLine, fmt, parseStepParam, prevValue, semanticHints } from "../lib/trace";
-import { parseGccErrors, signalOf } from "../lib/diagnostics";
+import { abortReason, parseGccErrors, signalOf } from "../lib/diagnostics";
 import type { Step } from "../lib/types";
 
 const step = (i: number, line: number, depth: number, changed: string[] = []): Step => ({
@@ -93,5 +95,22 @@ describe("prevValue khi stack sâu bị cắt còn cửa sổ frame trong cùng"
     expect(prevValue(steps, 1, { scope: "l", frame: 0, name: "n" })).toBe(11);
     expect(prevValue(steps, 1, { scope: "l", frame: 1, name: "n" })).toBe(12);
     expect(prevValue(steps, 1, { scope: "l", frame: 2, name: "n" })).toBeUndefined();
+  });
+});
+
+describe("abortReason", () => {
+  const base = "Lỗi khi chạy: SIGABRT, chương trình tự dừng (assert sai, ngoại lệ không được bắt, hoặc lỗi cấp phát), tại dòng 6";
+  it("đọc ngoại lệ và assert mà engine nối vào câu lỗi", () => {
+    expect(abortReason(base + ". Lý do: ngoại lệ std::out_of_range: vector::_M_range_check: __n (which is 3)")).toEqual({
+      kind: "exception", type: "std::out_of_range", what: "vector::_M_range_check: __n (which is 3)",
+    });
+    expect(abortReason(base + ". Lý do: ngoại lệ int")).toEqual({ kind: "exception", type: "int", what: "" });
+    expect(abortReason(base + ". Lý do: assert sai: n % 2 == 0")).toEqual({ kind: "assert", expr: "n % 2 == 0" });
+    expect(abortReason(base)).toBeNull();
+  });
+  it("khớp đúng định dạng engine đang sinh", () => {
+    const src = readFileSync(join(__dirname, "../../../engine/cpviz_engine/trace_cpp.py"), "utf8");
+    for (const marker of ['f"{err}. Lý do: {reason}"', 'f"ngoại lệ {m.group(1)}"', 'f"assert sai: {m.group(1)}"', 'f": {m.group(2).strip()}"'])
+      expect(src).toContain(marker);
   });
 });

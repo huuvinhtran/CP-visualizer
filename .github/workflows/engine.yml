@@ -1,0 +1,34 @@
+name: engine
+
+on:
+  push:
+    paths: ["engine/**", "tests/**", "samples/**", ".claude/skills/**", "tools/**", ".github/workflows/engine.yml"]
+  pull_request:
+    paths: ["engine/**", "tests/**", "samples/**", ".claude/skills/**", "tools/**", ".github/workflows/engine.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cài g++, gdb, pytest, jsonschema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ gdb python3-pytest python3-jsonschema
+
+      # 11 bài nhận diện + 4 bài trace của bộ khởi đầu
+      - name: Test hồi quy bộ khởi đầu
+        run: python3 tests/test_cpviz.py --trace
+
+      # ca khó của code CP + đối chiếu bộ kiểm tra trace với JSON Schema
+      - name: Test engine
+        run: python3 -m pytest engine/tests -v
+
+      - name: Đóng gói skill và chạy thử bản đóng gói
+        run: |
+          python3 tools/package_skill.py /tmp/pkg/cp-visualizer.skill
+          mkdir /tmp/sk && cd /tmp/sk && unzip -q /tmp/pkg/cp-visualizer.skill
+          python3 cp-visualizer/scripts/cpviz.py "$GITHUB_WORKSPACE/samples/kmp.cpp" --html /tmp/sk/kmp.html

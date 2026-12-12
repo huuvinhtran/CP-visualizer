@@ -15,7 +15,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cpviz_sandbox import RUN_LIMITS, TRACE_LIMITS, run_in_jail  # noqa: E402
-from cpviz_sandbox.job import run_trace_job  # noqa: E402
+from cpviz_sandbox.job import DEFAULT_ENGINE, DEFAULT_ENTRY, SMOKE_ENGINE, run_trace_job  # noqa: E402
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux" or os.geteuid() != 0,
                                 reason="sandbox cần Linux và quyền root")
@@ -223,8 +223,11 @@ int main() {
 """
 
 
+SMOKE = {"engine_dir": SMOKE_ENGINE, "entry": "smoke_trace.py"}
+
+
 def test_gdb_trace_end_to_end():
-    r = run_trace_job(SUM_CODE, "4\n1 2 3 4\n")
+    r = run_trace_job(SUM_CODE, "4\n1 2 3 4\n", **SMOKE)
     assert r["status"] == "ok", r
     steps = r["trace"]["steps"]
     assert len(steps) > 10
@@ -239,7 +242,7 @@ def test_gdb_trace_infinite_loop_terminates():
     # Điều sandbox phải bảo đảm: luôn dừng trong giới hạn và không lỗi hạ tầng.
     code = "int main() {\n    volatile long x = 0;\n    while (true) {\n        x++;\n    }\n}\n"
     limits = TRACE_LIMITS.with_(wall_s=10, cpu_s=8)
-    r = run_trace_job(code, limits=limits)
+    r = run_trace_job(code, limits=limits, **SMOKE)
     assert r["status"] in ("ok", "timeout", "cpu_limit"), r["status"]
     if r["status"] == "ok":
         assert r["trace"]["status"] in ("step_limit", "tracer_failed")
@@ -247,7 +250,7 @@ def test_gdb_trace_infinite_loop_terminates():
 
 
 def test_gdb_trace_compile_error():
-    r = run_trace_job("int main() { return x; }\n")
+    r = run_trace_job("int main() { return x; }\n", **SMOKE)
     assert r["status"] == "ok"
     assert r["trace"]["status"] == "compile_error"
     assert "error" in r["trace"]["message"]
@@ -256,6 +259,69 @@ def test_gdb_trace_compile_error():
 def test_code_too_large_rejected():
     r = run_trace_job("//" + "x" * 70000)
     assert r["status"] == "rejected"
+
+
+def test_stdin_too_large_rejected():
+    r = run_trace_job(SUM_CODE, "1 " * 40000)
+    assert r["status"] == "rejected" and "64 KiB" in r["reason"]
+
+
+# ------------------------------------------- engine thật (engine/cpviz_engine) ----
+
+def test_real_engine_is_default():
+    assert DEFAULT_ENTRY == "trace_cpp.py"
+
+
+def test_engine_trace_end_to_end():
+    r = run_trace_job(SUM_CODE, "4\n1 2 3 4\n")
+    assert r["status"] == "ok", r
+    t = r["trace"]
+    assert t["version"] == 1 and t["status"] == "finished" and t["exit_code"] == 0
+    last = [s for s in t["steps"] if "s" in s["stack"][-1]["locals"]][-1]["stack"][-1]["locals"]
+    assert last["s"]["value"] == 10
+    assert last["a"]["value"] == [1, 2, 3, 4] and last["a"]["kind"] == "vector"
+    assert r["program_stdout"] == "10\n"
+
+
+def test_engine_infinite_loop_gives_partial_trace():
+    # Tracer tự dừng sau time limit (10 s) và trả trace một phần kèm dòng đang chạy,
+    # trước khi sandbox (30 s) phải giết cả jail.
+    code = "int main() {\n    volatile long x = 0;\n    while (true) {\n        x++;\n    }\n}\n"
+    r = run_trace_job(code)
+    assert r["status"] == "ok", r
+    t = r["trace"]
+    assert t["status"] == "timeout" and t["steps"]
+    assert t["stopped_line"] in (3, 4)
+    assert r["sandbox"]["wall_s"] < 25
+
+
+def test_engine_compile_error():
+    r = run_trace_job("int main() { return x; }\n")
+    assert r["status"] == "ok"
+    assert r["trace"]["status"] == "compile_error" and "main.cpp:1" in r["trace"]["error"]
+
+
+def test_forged_trace_is_rejected(tmp_path):
+    # Mô phỏng trace bị làm giả: engine giả ghi trace có trường lạ; schema.py thật vẫn chặn.
+    real = DEFAULT_ENGINE
+    fake = tmp_path / "fake_engine"
+    fake.mkdir()
+    (fake / "schema.py").write_text(open(os.path.join(real, "schema.py")).read())
+    (fake / "schema").mkdir()
+    (fake / "schema" / "trace-v1.schema.json").write_text(
+        open(os.path.join(real, "schema", "trace-v1.schema.json")).read())
+    (fake / "trace_cpp.py").write_text(
+        "import json, sys\n"
+        "out = sys.argv[sys.argv.index('--out') + 1]\n"
+        "json.dump({'version': 1, 'status': 'finished', 'steps': [], 'html': '<img onerror=x>'},"
+        " open(out, 'w'))\n")
+    os.chmod(fake, 0o755)
+    for f in fake.rglob("*"):
+        os.chmod(f, 0o755 if f.is_dir() else 0o644)
+    os.chmod(tmp_path, 0o755)
+    r = run_trace_job("int main() {}\n", engine_dir=str(fake), entry="trace_cpp.py")
+    assert r["status"] == "invalid_trace", r
+    assert r["trace"] is None and "html" in r["trace_error"]
 
 
 # ---------------------------------------------------------- dọn dẹp ----

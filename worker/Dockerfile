@@ -25,11 +25,12 @@ RUN apt-get update \
 WORKDIR /opt/cpviz
 COPY sandbox/cpviz_sandbox ./cpviz_sandbox
 COPY sandbox/smoke_engine ./smoke_engine
-# Khi ghép engine thật (bước 2):
-#   COPY engine/ ./engine
-#   ENV CPVIZ_ENGINE_DIR=/opt/cpviz/engine CPVIZ_ENGINE_ENTRY=trace_cpp.py
+# Engine thật (bước 2): gắn chỉ đọc vào jail ở /engine cho mỗi job.
+COPY engine/cpviz_engine ./engine
 
-ENV PYTHONPATH=/opt/cpviz \
+ENV CPVIZ_ENGINE_DIR=/opt/cpviz/engine \
+    CPVIZ_ENGINE_ENTRY=trace_cpp.py \
+    PYTHONPATH=/opt/cpviz \
     PYTHONDONTWRITEBYTECODE=1 \
     CPVIZ_BOOTSTRAP_CGROUP=1 \
     CPVIZ_REQUIRE_CGROUP=1

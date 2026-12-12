@@ -14,7 +14,7 @@ import os
 import sys
 
 from .jail import bootstrap_cgroup_v2
-from .job import DEFAULT_ENGINE, run_trace_job
+from .job import DEFAULT_ENGINE, DEFAULT_ENTRY, run_trace_job
 
 SAMPLE = """#include <bits/stdc++.h>
 using namespace std;
@@ -36,8 +36,8 @@ def main(argv=None):
     t = sub.add_parser("trace", help="trace một file C++ trong sandbox")
     t.add_argument("source")
     t.add_argument("--input")
-    t.add_argument("--engine", default=os.environ.get("CPVIZ_ENGINE_DIR", DEFAULT_ENGINE))
-    t.add_argument("--entry", default=os.environ.get("CPVIZ_ENGINE_ENTRY", "smoke_trace.py"))
+    t.add_argument("--engine", default=DEFAULT_ENGINE)
+    t.add_argument("--entry", default=DEFAULT_ENTRY)
     sub.add_parser("check", help="tự kiểm tra sandbox + gdb")
     args = ap.parse_args(argv)
 

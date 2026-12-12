@@ -75,8 +75,9 @@ Tài liệu OpenAPI tự sinh ở `/api/docs` (tắt khi `CPVIZ_ENV=production`)
 | `GET /shares/{slug}/trace` | trace của link (cache 1 giờ, không `immutable` vì link xoá được) |
 | `DELETE /shares/{slug}` + header `X-Delete-Token` | 204 · 403 sai mã · 410 đã xoá · 404 không có |
 | `POST /feedback` `{kind, run_id? / share_slug?, technique_id?, step?, explanation_id?, comment?}` | 201; `kind`: `label_wrong` (cần `technique_id`, lưu kèm code cho model v2), `ai_up`, `ai_down`, `ai_report`, `general` |
+| `POST /runs/{id}/explain`, `POST /shares/{slug}/explain` `{language: "vi"\|"en"}` | SSE (bước 6): `paragraph` `{text}` từng đoạn đã kiểm trích dẫn, rồi `done` `{id, explanation, cited_lines, cited_lines_ok, model, language, cached}` hoặc `error` `{code, message}` (`ai_refused`, `ai_error`, `ai_empty`, `ai_too_large`, `ai_paused`). Trước khi stream: 401 `session_required` (cần cookie) · 404 · 409 `run_not_done` / `no_trace` · 422 · 429 `ai_quota` (lượt/ngày/trình duyệt) · 503 `ai_disabled` (không có khoá) hoặc `ai_paused` (hết ngân sách, `Retry-After` tới 0h UTC). Trúng cache thì trả `done` ngay, không tính lượt |
 | `POST /session` `{turnstile_token}` | cấp cookie ẩn danh sau khi qua Turnstile |
-| `GET /config` | giới hạn, chuẩn C++, `read_only`, `turnstile_site_key`, `engine_version` |
+| `GET /config` | giới hạn, chuẩn C++, `read_only`, `turnstile_site_key`, `engine_version`, `ai_enabled`, `ai_per_day` |
 | `GET /health` | `{status, db, valkey, queue_depth, read_only}`; 503 nếu mất DB |
 
 Lỗi luôn có dạng `{"error": {"code": "...", "message": "câu tiếng Việt", ...}}`. Frontend dịch
@@ -140,6 +141,11 @@ engine_stderr, sandbox, toolchain}`, đúng các trường `run_trace_job` trả
 | `CPVIZ_DETECT_TIMEOUT_S` | 5 | nhận diện kỹ thuật quá hạn → `detection_status = "timeout"` |
 | `CPVIZ_CORS_ORIGINS` | trống | chỉ cần khi frontend khác origin (mặc định Caddy phục vụ chung) |
 | `CPVIZ_BACKGROUND` | `1` | reaper (5 s) + dọn dữ liệu (1 giờ) trong tiến trình API |
+| `CPVIZ_ANTHROPIC_API_KEY` | trống | khoá Claude cho giải thích AI; trống và không bật `CPVIZ_AI_FAKE` thì tắt tính năng (503 `ai_disabled`) |
+| `CPVIZ_AI_FAKE` | `0` | `1`: dùng bản giả lập khi không có khoá (dev, e2e); khoá thật luôn được ưu tiên |
+| `CPVIZ_AI_MODEL`, `CPVIZ_AI_EFFORT` | `claude-haiku-5-5`, `medium` | |
+| `CPVIZ_AI_DAILY_USD` | 2.0 | trần chi phí/ngày (UTC) đếm trên Valkey; chạm trần thì 503 `ai_paused` |
+| `CPVIZ_AI_PER_BROWSER_DAILY` | 10 | số giải thích mới/ngày/trình duyệt (trúng cache không tính) |
 
 ## Vận hành
 
@@ -189,7 +195,7 @@ python -m cpviz_api engine-version
 ## Test
 
 ```bash
-python -m pytest api/tests -m "not sandbox"              # 80 bài: Postgres + Valkey thật, worker giả
+python -m pytest api/tests api/cpviz_api/explain/tests -m "not sandbox"   # 117 bài: Postgres + Valkey thật, worker và AI giả
 sudo -E python -m pytest api/tests -m sandbox            # 2 bài: uvicorn + agent + jail + g++/gdb thật
 ```
 
@@ -199,7 +205,7 @@ Biến: `CPVIZ_TEST_DATABASE_URL` (mặc định `.../cpviz_test`, bị xoá và
 
 ## Còn lại
 
-- Bước 6 dùng bảng `ai_explanations` (đã tạo) và thêm endpoint giải thích + trần chi phí trên Valkey.
+- Bước 6 còn: giải thích một đoạn bước / hàm (US2) và bộ câu hỏi chuẩn để chấm chất lượng (T050–T053).
 - Bước 7: compose production (Caddy `flush_interval -1` cho SSE, Postgres/Valkey chỉ `expose`),
   đặt `CPVIZ_TRUSTED_PROXIES` theo mạng Docker, sao lưu `pg_dump`.
 - Đo p50/p95 thời gian tới bước đầu trên máy thật (điều kiện mở beta: p50 ≤ 5 s, p95 ≤ 15 s).

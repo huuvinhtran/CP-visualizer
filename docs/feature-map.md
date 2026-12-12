@@ -36,8 +36,16 @@ Ký hiệu: **W** = `web/src/`, **A** = `api/cpviz_api/`, **E** = `engine/cpviz_
 | L12 | Bảo mật trang (CSP, header, nội dung người dùng hiện nguyên văn) | `web/Caddyfile`; W mọi chỗ hiển thị output | `e2e/security.spec.ts` | `curl -I http://localhost:8080` |
 | L13 | Phiên trình duyệt, rate limit, chế độ chỉ xem, cấu hình | A `identity.py`, `ratelimit.py`, `maintenance.py`, `config.py` (`GET /config`, `POST /session`) | `api/tests/test_units.py`, `test_maintenance.py` | `GET http://localhost:8000/api/v1/config` |
 
+## Giải thích bằng AI (bước 6, spec `specs/006-ai-explanation/`)
+
+| # | Luồng | File chính | Test canh | Tái hiện |
+|---|---|---|---|---|
+| L14 | Bấm **✨ Giải thích** → hỏi đồng ý (một lần mỗi trình duyệt) → giải thích hiện từng đoạn, trích `dòng n` tô code, `bước n` nhảy tới bước; giải thích cả lượt lỗi dịch | W `features/explain/` (`ExplainPanel.tsx`, `explainApi.ts`, `RichText.tsx`, `consent.ts`), `components/Outcome.tsx`; A `explain/` (`router.py`: `POST /runs/{id}/explain`, `POST /shares/{slug}/explain` SSE; `prompt.py`, `summarize.py`, `citations.py`, `explainer.py`, `store.py`) | `api/cpviz_api/explain/tests/`, `web/src/features/explain/__tests__/`, `e2e/explain.spec.ts` | `docker compose up -d` (không khoá = AI giả lập), chạy một ví dụ, bấm **✨ Giải thích**; `docker compose logs api \| grep explain` |
+| L15 | 👍 / 👎 / Báo cáo một giải thích | W `features/explain/ExplainPanel.tsx`; A `routes_public.py` (`POST /feedback`, kind `ai_up` / `ai_down` / `ai_report` + `explanation_id`) | `e2e/explain.spec.ts` | Sau khi giải thích xong, bấm 👍 |
+| L16 | Trần chi phí: hết lượt/ngày của trình duyệt (429 `ai_quota`), hết ngân sách USD/ngày hoặc Anthropic báo chạm spend limit (503 `ai_paused` tới 0h UTC) | A `explain/budget.py`, `ratelimit.py`; W `i18n/messages/*.json` (`err.ai_*`) | `api/cpviz_api/explain/tests/test_api.py` | `CPVIZ_AI_PER_BROWSER_DAILY=1`, bấm Giải thích cho hai code khác nhau |
+
 ## Sắp có
 
 | # | Luồng | Spec |
 |---|---|---|
-| L14 | Bấm **Giải thích** để nhận giải thích AI neo vào trace | `specs/006-ai-explanation/` |
+| L17 | Giải thích một đoạn bước / một hàm, tuỳ chọn "Hàm này và các thành phần liên kết" (US2) | `specs/006-ai-explanation/` (T040–T042) |

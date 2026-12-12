@@ -81,7 +81,11 @@ docker compose down -v             # dừng và XOÁ hết dữ liệu
   API, chỉ mở cổng cho `localhost`. Bản thật (bước 7) đặt worker trên máy riêng và dùng HTTPS.
 - Mỗi lần `up`, bước `setup` tạo bảng (nếu chưa có) và cấp một token mới cho worker.
 - Giới hạn số lượt chạy được nới (1.000 lượt/giờ) để bạn thử thoải mái; bản thật là 30 lượt/giờ.
-- Chưa có nút "Giải thích bằng AI" (bước 6).
+- Nút **✨ Giải thích** (bước 6): khi không đặt khoá Claude, API dùng **bản giả lập** trả một
+  câu cố định, không gọi mạng và không tốn tiền, đủ để thử giao diện. Muốn dùng AI thật, tạo
+  khoá ở Claude Console (đặt spend limit cho workspace trước), rồi chạy
+  `CPVIZ_ANTHROPIC_API_KEY=sk-ant-... docker compose up -d`. Khoá chỉ nằm ở container `api`,
+  không bao giờ tới trình duyệt hay worker.
 
 ## Chạy giao diện ở chế độ phát triển (không bắt buộc)
 

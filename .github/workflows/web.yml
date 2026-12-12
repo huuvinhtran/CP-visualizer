@@ -1,0 +1,38 @@
+name: web
+
+on:
+  push:
+    paths: ["web/**", "samples/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", "samples/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Test (vitest)
+        run: npm test
+      - name: Kiểm tra kiểu + build
+        run: npm run build
+
+  # Dựng ảnh web (Node → Caddy) đúng như compose.yml dùng
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -f web/Dockerfile -t cpviz-web .
+      - name: Caddyfile hợp lệ
+        run: docker run --rm cpviz-web caddy validate --config /etc/caddy/Caddyfile

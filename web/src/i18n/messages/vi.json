@@ -191,5 +191,5 @@
   "result.goto_stop": "Tới bước chương trình dừng",
   "nav.other_lang": "English",
   "result.memory_limit_line": "Tràn bộ nhớ (MLE) ở dòng {line}: chương trình dùng quá 1 GiB RAM",
-  "value.all_zero": "(toàn 0)"
+  "value.all_zero": "(mảng {size} phần tử, toàn 0)"
 }

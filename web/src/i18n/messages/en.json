@@ -191,5 +191,5 @@
   "result.goto_stop": "Go to the step where it stopped",
   "nav.other_lang": "Tiếng Việt",
   "result.memory_limit_line": "Memory limit exceeded (MLE) at line {line}: the program used more than 1 GiB",
-  "value.all_zero": "(all zeros)"
+  "value.all_zero": "(array of {size}, all zeros)"
 }

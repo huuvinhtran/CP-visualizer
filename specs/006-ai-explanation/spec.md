@@ -51,9 +51,21 @@ số dòng được nhắc tới bấm được.
    ra và app giải thích theo phạm vi "Chỉ hàm này".
 3. Giá trị biến được nhắc tới phải khớp trace ở đúng bước đó (kiểm tra tự động như US1.4).
 
-"Thành phần liên kết" của một lần gọi hàm, đề xuất để chủ dự án xác nhận: các lần gọi hàm con
-bên trong nó (kể cả đệ quy), và các biến toàn cục hoặc cấu trúc dữ liệu (mảng, `vector`, cây
-segment tree, DSU…) mà lần gọi đó đọc hoặc ghi, lấy từ trace thật chứ không đoán.
+"Thành phần liên kết" của một lần gọi hàm (chủ dự án chốt 2026-12-12) là phần code ở các hàm
+khác chịu ảnh hưởng bởi kết quả của lần gọi đó. Cụ thể: hàm gọi nó nhận giá trị trả về (hoặc
+biến bị nó sửa) rồi làm gì tiếp. Ví dụ:
+
+```cpp
+bool check(int mid) { ... }
+int binary_search() { ... if (check(mid)) hi = mid; else lo = mid + 1; ... }
+```
+
+Người học chọn lần gọi `check` và phạm vi "Hàm này và các thành phần liên kết": giải thích cả
+lần gọi `check`, rồi tiếp sang đoạn ngay sau khi `check` trả về trong `binary_search`: giá trị
+`true`/`false` khiến nhánh nào chạy, `hi` hoặc `lo` đổi thành bao nhiêu. Đoạn này lấy từ trace
+thật: các bước của hàm gọi từ lúc nhận kết quả cho tới khi kết quả được dùng xong (rẽ nhánh,
+gán, so sánh). Lần gọi không có hàm nào dùng kết quả của nó (ví dụ `main` hoặc hàm `void`
+không sửa biến nào bên ngoài) thì không có thành phần liên kết.
 
 ### US3: Phản hồi và báo cáo (P2)
 

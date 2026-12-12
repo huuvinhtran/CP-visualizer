@@ -156,3 +156,14 @@ def test_large_integers_are_strings():
     assert loc["v"]["value"] == ["9007199254740993", 7]
     assert loc["small"]["value"] == 5
     assert t["steps"][-1]["globals"]["big"]["value"] == ["1000000000000000001", "-9007199254740993", 42]
+
+
+def test_int128_values_are_read():
+    t, _ = run_case("int128.cpp")
+    assert t["status"] == "finished"
+    loc = t["steps"][-1]["stack"][-1]["locals"]
+    assert loc["x"]["value"] == str(2 ** 100)
+    assert loc["neg"]["value"] == str(-(2 ** 100))
+    assert loc["v"]["value"] == [1, str(2 ** 70)]
+    assert loc["ld"]["value"] == 2.5
+    assert t["steps"][-1]["globals"]["uu"]["value"] == 5

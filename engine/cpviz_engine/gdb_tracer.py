@@ -110,7 +110,17 @@ def scalar(val):
         return chr(c) if 32 <= c < 127 else c
     if code == gdb.TYPE_CODE_ENUM:
         return clip(val)
+    if t.sizeof > 8:
+        return safe_int(wide_int(val, t))
     return safe_int(int(val))
+
+
+def wide_int(val, t):
+    """__int128 (hay dùng trong CP): int(val) của gdb báo lỗi với số nguyên quá 8 byte."""
+    raw = bytes(val.bytes) if hasattr(val, "bytes") else bytes(
+        gdb.selected_inferior().read_memory(int(val.address), t.sizeof))
+    signed = "unsigned" not in str(t)
+    return int.from_bytes(raw, "little", signed=signed)
 
 
 def fast_scalar_array(val, elem_t, n, cap, zero_trim):

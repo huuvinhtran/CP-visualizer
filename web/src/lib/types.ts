@@ -135,4 +135,6 @@ export interface AppConfig {
   turnstile_site_key: string | null;
   engine_version: string;
   unshared_run_ttl_days: number;
+  ai_enabled?: boolean;
+  ai_per_day?: number;
 }

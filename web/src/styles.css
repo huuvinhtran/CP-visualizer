@@ -192,3 +192,17 @@ footer.links a { color: var(--muted); }
   .viewer.narrow .controls button { padding: 4px 9px; }
   .viewer.narrow .controls .play { min-width: 72px; }
 }
+
+/* giải thích AI (features/explain) */
+.explain .badge { background: #fff4d6; color: #7a5300; border-radius: 999px; padding: 0 8px; font-size: 11px; }
+.explain-start, .consent, .explain-text, .explain-foot, .explain > .status, .explain > .banner { padding: 10px 12px; }
+.explain-start { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.consent p { margin: 0 0 8px; }
+.consent .row { display: flex; gap: 8px; }
+.explain-text p { margin: 0 0 10px; line-height: 1.55; }
+.explain-text code { background: #f2f4f7; border-radius: 4px; padding: 0 4px; font-size: 12.5px; }
+button.cite { padding: 0 5px; margin: 0 1px; font-size: 12px; line-height: 18px; border-radius: 6px; color: var(--accent); background: #eef4ff; border: 1px solid #cddcff; }
+button.cite:disabled { color: var(--muted); background: transparent; }
+.explain-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--line); }
+.explain-foot .votes { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+.explain > .banner { margin: 10px 12px; }

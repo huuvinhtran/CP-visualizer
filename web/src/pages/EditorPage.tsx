@@ -11,6 +11,7 @@ import { CodeEditor } from "../components/CodeEditor";
 import { FooterLinks, Header } from "../components/Header";
 import { Outcome } from "../components/Outcome";
 import { ShareDialog } from "../components/ShareDialog";
+import { ArrowRight, Link2, PanelLeftClose, PanelLeftOpen, Play } from "lucide-react";
 
 type Phase =
   | { kind: "idle" }
@@ -184,16 +185,19 @@ export function EditorPage() {
             </select>
           </label>
         )}
+        <span className="sep" aria-hidden />
+        <button onClick={doShare} disabled={phase.kind !== "done" || sharing || readOnly || stale}>
+          <Link2 size={16} strokeWidth={1.75} aria-hidden />
+          {t("editor.share")}
+        </button>
         {busy ? (
           <button onClick={cancel}>{t("editor.cancel")}</button>
         ) : (
           <button className="primary" onClick={run} disabled={readOnly} title={t("editor.run_title")}>
+            <Play size={16} strokeWidth={1.75} aria-hidden />
             {t("editor.run")}
           </button>
         )}
-        <button onClick={doShare} disabled={phase.kind !== "done" || sharing || readOnly || stale}>
-          {t("editor.share")}
-        </button>
       </Header>
 
       {readOnly && <div className="banner warn">{t("err.read_only")}</div>}
@@ -203,8 +207,8 @@ export function EditorPage() {
           <div className="panel editor-panel">
             <h2>
               {t("panel.editor")}
-              <button className="mini" onClick={() => setWide(!wide)} title={t(wide ? "editor.expand" : "editor.collapse")} aria-label={t(wide ? "editor.expand" : "editor.collapse")}>
-                {wide ? "»" : "«"}
+              <button className="icon" onClick={() => setWide(!wide)} title={t(wide ? "editor.expand" : "editor.collapse")} aria-label={t(wide ? "editor.expand" : "editor.collapse")}>
+                {wide ? <PanelLeftOpen size={16} strokeWidth={1.75} aria-hidden /> : <PanelLeftClose size={16} strokeWidth={1.75} aria-hidden />}
               </button>
             </h2>
             <div className="editor-box">
@@ -221,7 +225,10 @@ export function EditorPage() {
         <section className="right" ref={rightRef}>
           {wide && (
             <div>
-              <button onClick={() => setWide(false)}>{t("editor.expand")}</button>
+              <button onClick={() => setWide(false)}>
+                <PanelLeftOpen size={16} strokeWidth={1.75} aria-hidden />
+                {t("editor.expand")}
+              </button>
             </div>
           )}
           {stale && <div className="banner info">{t("editor.stale")}</div>}
@@ -240,13 +247,16 @@ function Status({ phase }: { phase: Phase }) {
     case "idle":
       return (
         <div className="empty">
-          <h3>{t("home.title")}</h3>
-          <p>{t("home.body")}</p>
-          <ul>
-            <li>{t("home.tip1")}</li>
-            <li>{t("home.tip2")}</li>
-            <li>{t("home.tip3")}</li>
-          </ul>
+          <div>
+            <h3>{t("home.title")}</h3>
+            <p>{t("home.body")}</p>
+            <ul>
+              <li>{t("home.tip1")}</li>
+              <li>{t("home.tip2")}</li>
+              <li>{t("home.tip3")}</li>
+            </ul>
+          </div>
+          <Preview />
         </div>
       );
     case "submitting":
@@ -269,4 +279,40 @@ function Status({ phase }: { phase: Phase }) {
     default:
       return null;
   }
+}
+
+const PREVIEW_CODE = ["for (int i = 1; i < n; i++)", "    if (a[i] > a[best])", "        best = i;"];
+const PREVIEW_CELLS = [4, 2, 7, 1, 3];
+
+function Preview() {
+  return (
+    <div className="preview" aria-hidden>
+      {PREVIEW_CODE.map((src, i) => (
+        <div key={i} className={"ln" + (i === 2 ? " cur" : i === 1 ? " prev" : "")}>
+          <span className="arrow">
+            {i === 2 ? (
+              <span className="a-next">
+                <ArrowRight size={12} strokeWidth={2.25} />
+              </span>
+            ) : i === 1 ? (
+              <span className="a-prev">
+                <ArrowRight size={12} strokeWidth={2.25} />
+              </span>
+            ) : null}
+          </span>
+          <span className="no">{12 + i}</span>
+          <span>{src}</span>
+        </div>
+      ))}
+      <div className="arr">
+        {PREVIEW_CELLS.map((v, i) => (
+          <span key={i} className={"cell" + (i === 2 ? " chg hl" : "")}>
+            <i>{i}</i>
+            {v}
+            {i === 2 ? <span className="ptr">i</span> : <i>&nbsp;</i>}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 }

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { SPEEDS, useViewer } from "../lib/store";
 import { callMarks } from "../lib/trace";
 import { useI18n } from "../i18n";
+import { Pause, Play, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
 
 const JUMP = 10;
 
@@ -124,19 +125,36 @@ export function Controls() {
   return (
     <div className="controls" role="toolbar" aria-label={t("ctl.toolbar")}>
       <div className="row">
-        <button onClick={a.first} title={t("ctl.first")} aria-label={t("ctl.first")}>⏮</button>
-        <button onClick={() => a.jump(-JUMP)} title={t("ctl.back_n", { n: JUMP })} aria-label={t("ctl.back_n", { n: JUMP })}>−{JUMP}</button>
-        <button onClick={a.prev} title={t("ctl.prev")} aria-label={t("ctl.prev")}>◀</button>
-        <button className="primary play" onClick={togglePlay} disabled={predict} title={t("ctl.play_title")}>
-          {playing ? t("ctl.pause") : t("ctl.play")}
-        </button>
-        <button onClick={a.next} title={t("ctl.next")} aria-label={t("ctl.next")}>▶</button>
-        <button onClick={() => a.jump(JUMP)} title={t("ctl.fwd_n", { n: JUMP })} aria-label={t("ctl.fwd_n", { n: JUMP })}>+{JUMP}</button>
-        <button onClick={a.last} title={t("ctl.last")} aria-label={t("ctl.last")}>⏭</button>
-        <button className="kbd-only" onClick={a.over} title={t("ctl.over")}>F10</button>
-        <button className="kbd-only" onClick={a.out} title={t("ctl.out")}>⇧F11</button>
+        <span className="group">
+          <button className="icon" onClick={a.first} title={t("ctl.first")} aria-label={t("ctl.first")}>
+            <SkipBack size={16} strokeWidth={1.75} aria-hidden />
+          </button>
+          <button className="jump-n" onClick={() => a.jump(-JUMP)} title={t("ctl.back_n", { n: JUMP })} aria-label={t("ctl.back_n", { n: JUMP })}>
+            −{JUMP}
+          </button>
+          <button className="icon" onClick={a.prev} title={t("ctl.prev")} aria-label={t("ctl.prev")}>
+            <StepBack size={16} strokeWidth={1.75} aria-hidden />
+          </button>
+          <button className="primary play" onClick={togglePlay} disabled={predict} title={t("ctl.play_title")}>
+            {playing ? <Pause size={16} strokeWidth={1.75} aria-hidden /> : <Play size={16} strokeWidth={1.75} aria-hidden />}
+            {playing ? t("ctl.pause") : t("ctl.play")}
+          </button>
+          <button className="icon" onClick={a.next} title={t("ctl.next")} aria-label={t("ctl.next")}>
+            <StepForward size={16} strokeWidth={1.75} aria-hidden />
+          </button>
+          <button className="jump-n" onClick={() => a.jump(JUMP)} title={t("ctl.fwd_n", { n: JUMP })} aria-label={t("ctl.fwd_n", { n: JUMP })}>
+            +{JUMP}
+          </button>
+          <button className="icon" onClick={a.last} title={t("ctl.last")} aria-label={t("ctl.last")}>
+            <SkipForward size={16} strokeWidth={1.75} aria-hidden />
+          </button>
+        </span>
+        <span className="group kbd-only">
+          <button className="kbd-btn" onClick={a.over} title={t("ctl.over")}>F10</button>
+          <button className="kbd-btn" onClick={a.out} title={t("ctl.out")}>⇧F11</button>
+        </span>
         <span className="stepbox">
-          {t("ctl.step")}{" "}
+          {t("ctl.step")}
           <input
             aria-label={t("ctl.step_input")}
             inputMode="numeric"
@@ -148,8 +166,8 @@ export function Controls() {
               if (e.key === "Escape") setDraft(null);
             }}
             size={Math.max(3, String(total).length)}
-          />{" "}
-          / {total}
+          />
+          <span>/ {total}</span>
         </span>
         <label className="speed">
           {t("ctl.speed")}
@@ -158,7 +176,7 @@ export function Controls() {
         <label className="toggle">
           <input type="checkbox" checked={predict} onChange={(e) => setPredict(e.target.checked)} /> {t("ctl.predict")}
         </label>
-        {guesses > 0 && <span className="muted small">{t("ctl.score", { correct, guesses })}</span>}
+        {guesses > 0 && <span className="score">{t("ctl.score", { correct, guesses })}</span>}
       </div>
       <div className="slider-wrap">
         <input

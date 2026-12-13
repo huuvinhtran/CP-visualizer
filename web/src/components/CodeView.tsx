@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useViewer } from "../lib/store";
 import { findLine, lineHits } from "../lib/trace";
 import { useI18n } from "../i18n";
+import { ArrowRight } from "lucide-react";
 
 export function CodeView({ hotLines }: { hotLines?: Set<number> }) {
   const { t } = useI18n();
@@ -66,7 +67,15 @@ export function CodeView({ hotLines }: { hotLines?: Set<number> }) {
         return (
           <div key={i} className={cls} data-line={n} role="listitem" onClick={() => onLine(n)} title={hits.has(n) ? t("code.line_title", { n, hits: hits.get(n)! }) : t("code.never_ran")}>
             <span className="arrow" aria-hidden>
-              {n === nextLine ? <span className="a-next">➜</span> : n === prevLine ? <span className="a-prev">➜</span> : null}
+              {n === nextLine ? (
+                <span className="a-next">
+                  <ArrowRight size={14} strokeWidth={2.25} />
+                </span>
+              ) : n === prevLine ? (
+                <span className="a-prev">
+                  <ArrowRight size={14} strokeWidth={2.25} />
+                </span>
+              ) : null}
             </span>
             <span className="no">{n}</span>
             <span className="src">{l || " "}</span>

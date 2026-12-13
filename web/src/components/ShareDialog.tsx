@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ShareCreated } from "../lib/types";
 import { useI18n } from "../i18n";
+import { Check, Copy, ExternalLink } from "lucide-react";
 
-function Copy({ text }: { text: string }) {
+function CopyButton({ text }: { text: string }) {
   const { t } = useI18n();
   const [ok, setOk] = useState(false);
   return (
@@ -18,6 +19,7 @@ function Copy({ text }: { text: string }) {
         }
       }}
     >
+      {ok ? <Check size={16} strokeWidth={1.75} aria-hidden /> : <Copy size={16} strokeWidth={1.75} aria-hidden />}
       {ok ? t("share.copied") : t("share.copy")}
     </button>
   );
@@ -37,17 +39,18 @@ export function ShareDialog({ share, onClose }: { share: ShareCreated; onClose: 
       <p>{t("share.body")}</p>
       <div className="copyrow">
         <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label={t("share.link")} />
-        <Copy text={url} />
+        <CopyButton text={url} />
       </div>
       <h4>{t("share.token_title")}</h4>
       <p className="warn-text">{t("share.token_body")}</p>
       <div className="copyrow">
         <input readOnly value={share.delete_token} onFocus={(e) => e.target.select()} aria-label={t("share.token_title")} className="mono" />
-        <Copy text={share.delete_token} />
+        <CopyButton text={share.delete_token} />
       </div>
       <p className="muted small">{t("share.token_saved")}</p>
       <div className="dialog-actions">
         <a className="button" href={path} target="_blank" rel="noopener">
+          <ExternalLink size={16} strokeWidth={1.75} aria-hidden />
           {t("share.open")}
         </a>
         <button className="primary" onClick={() => ref.current?.close()}>

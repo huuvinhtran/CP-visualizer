@@ -92,7 +92,8 @@
         "truncated": {"type": "boolean"},
         "summary": {"$ref": "#/$defs/name"},
         "arg": {"type": "boolean"},
-        "error": {"type": "string", "maxLength": 201}
+        "error": {"type": "string", "maxLength": 201},
+        "target": {"$ref": "#/$defs/value", "description": "kind = pointer: giá trị ô nhớ được trỏ tới (một tầng)"}
       }
     },
     "value": {

@@ -27,3 +27,13 @@ export function signalOf(text: string | null | undefined): string | null {
   const m = /\bSIG[A-Z]{2,6}\b/.exec(text ?? "");
   return m ? m[0] : null;
 }
+
+export type AbortReason = { kind: "exception"; type: string; what: string } | { kind: "assert"; expr: string };
+
+/** Lý do SIGABRT mà engine (trace_cpp._add_abort_reason) nối vào cuối câu lỗi. */
+export function abortReason(error: string | null | undefined): AbortReason | null {
+  const m = /\. Lý do: (?:ngoại lệ ([^\n]+?)(?:: (.*))?|assert sai: (.*))$/s.exec(error ?? "");
+  if (!m) return null;
+  if (m[3] !== undefined) return { kind: "assert", expr: m[3] };
+  return { kind: "exception", type: m[1], what: m[2] ?? "" };
+}

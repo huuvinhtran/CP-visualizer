@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { callMarks, findChange, findLine, parseStepParam, semanticHints } from "../lib/trace";
-import { parseGccErrors, signalOf } from "../lib/diagnostics";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, test } from "vitest";
+import { callMarks, findChange, findLine, fmt, parseStepParam, prevValue, semanticHints } from "../lib/trace";
+import { abortReason, parseGccErrors, signalOf } from "../lib/diagnostics";
 import type { Step } from "../lib/types";
 
 const step = (i: number, line: number, depth: number, changed: string[] = []): Step => ({
@@ -76,5 +78,39 @@ describe("indexNames", async () => {
     expect([...m.get("a")!]).toEqual(["l"]);
     expect([...m.get("dp")!]).toEqual(["i", "j"]);
     expect(m.has("b")).toBe(false);
+  });
+});
+
+test("fmt hiện struct và mảng lồng dễ đọc, không phải JSON thô", () => {
+  expect(fmt({ u: 2, v: 3, w: "1" })).toBe("{u: 2, v: 3, w: 1}");
+  expect(fmt([1, [2, 3], null, true])).toBe("[1, [2, 3], null, true]");
+  expect(fmt([{ x: 1 }])).toBe("[{x: 1}]");
+});
+
+describe("prevValue khi stack sâu bị cắt còn cửa sổ frame trong cùng", () => {
+  const fr = (n: number) => ({ func: "f", line: 3, locals: { n: { type: "int", value: n, kind: "scalar" } } });
+  const deep = (i: number, depth: number, ns: number[]): Step => ({ step: i, line: 3, func: "f", depth, stack: ns.map(fr), globals: {}, changed: [], stack_truncated: true }) as Step;
+  it("so frame theo độ sâu tuyệt đối, không theo chỉ số trong stack", () => {
+    const steps = [deep(0, 50, [10, 11, 12]), deep(1, 51, [11, 12, 13])];
+    expect(prevValue(steps, 1, { scope: "l", frame: 0, name: "n" })).toBe(11);
+    expect(prevValue(steps, 1, { scope: "l", frame: 1, name: "n" })).toBe(12);
+    expect(prevValue(steps, 1, { scope: "l", frame: 2, name: "n" })).toBeUndefined();
+  });
+});
+
+describe("abortReason", () => {
+  const base = "Lỗi khi chạy: SIGABRT, chương trình tự dừng (assert sai, ngoại lệ không được bắt, hoặc lỗi cấp phát), tại dòng 6";
+  it("đọc ngoại lệ và assert mà engine nối vào câu lỗi", () => {
+    expect(abortReason(base + ". Lý do: ngoại lệ std::out_of_range: vector::_M_range_check: __n (which is 3)")).toEqual({
+      kind: "exception", type: "std::out_of_range", what: "vector::_M_range_check: __n (which is 3)",
+    });
+    expect(abortReason(base + ". Lý do: ngoại lệ int")).toEqual({ kind: "exception", type: "int", what: "" });
+    expect(abortReason(base + ". Lý do: assert sai: n % 2 == 0")).toEqual({ kind: "assert", expr: "n % 2 == 0" });
+    expect(abortReason(base)).toBeNull();
+  });
+  it("khớp đúng định dạng engine đang sinh", () => {
+    const src = readFileSync(join(__dirname, "../../../engine/cpviz_engine/trace_cpp.py"), "utf8");
+    for (const marker of ['f"{err}. Lý do: {reason}"', 'f"ngoại lệ {m.group(1)}"', 'f"assert sai: {m.group(1)}"', 'f": {m.group(2).strip()}"'])
+      expect(src).toContain(marker);
   });
 });

@@ -60,18 +60,21 @@ khi chương trình đổi frame, đổi dòng, hoặc nhảy lùi trong cùng m
 - nhiều câu lệnh trên một dòng = một bước;
 - vòng lặp viết trên một dòng (`for (...) s += a[i];`) chạy tốc độ thật, thường là một bước;
 - vào hàm (kể cả đệ quy) luôn là bước mới, ở dòng khai báo hàm hoặc dòng đầu thân hàm.
+- `locals` chỉ có biến đã khai báo tới dòng hiện tại. Biến khai báo ngay ở dòng sắp chạy
+  (`for (int i = 0; ...)`, `int x = f();`) chỉ xuất hiện khi chương trình đã qua dòng đó trong
+  lần gọi hàm này, vì trước đó giá trị là rác của stack.
 
 ## Quy ước giá trị
 
 | `kind` | `value` |
 |---|---|
 | `scalar` | số / bool; `char` in được → chuỗi 1 ký tự; số nguyên ngoài ±(2^53 − 1) → chuỗi thập phân (xem dưới) |
-| `string` | chuỗi (cắt ở 200 ký tự, thêm `…`) |
+| `string` | chuỗi (cắt ở 200 ký tự, thêm `…`); cả mảng `char[]` (tới ký tự NUL đầu tiên) |
 | `array` | list (mảng C); mảng toàn cục cắt đuôi toàn 0. Mảng lớn: chỉ đọc 4096 phần tử đầu; `used` chỉ có khi đã đọc hết mảng |
 | `vector`, `deque`, `set`, `list`, `queue`, `stack`, `priority_queue`, `bitset` | list theo thứ tự pretty-printer của libstdc++ (priority_queue: thứ tự heap nội bộ) |
 | `map` | list các cặp `[key, value]` |
 | `struct` | object `{trường: giá trị}` |
-| `pointer` | chuỗi hex hoặc `null` |
+| `pointer` | chuỗi hex hoặc `null`. Biến con trỏ (không nằm trong mảng/struct) trỏ tới số, `char` hay struct có thêm `target`: giá trị được trỏ tới, một tầng |
 | `uninitialized` / `error` | `"?"`: chưa khởi tạo hoặc không đọc được |
 | `opaque` / `other` | chuỗi mô tả |
 

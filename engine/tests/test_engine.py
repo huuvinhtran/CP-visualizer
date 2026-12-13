@@ -156,3 +156,78 @@ def test_large_integers_are_strings():
     assert loc["v"]["value"] == ["9007199254740993", 7]
     assert loc["small"]["value"] == 5
     assert t["steps"][-1]["globals"]["big"]["value"] == ["1000000000000000001", "-9007199254740993", 42]
+
+
+def test_int128_values_are_read():
+    t, _ = run_case("int128.cpp")
+    assert t["status"] == "finished"
+    loc = t["steps"][-1]["stack"][-1]["locals"]
+    assert loc["x"]["value"] == str(2 ** 100)
+    assert loc["neg"]["value"] == str(-(2 ** 100))
+    assert loc["v"]["value"] == [1, str(2 ** 70)]
+    assert loc["ld"]["value"] == 2.5
+    assert t["steps"][-1]["globals"]["uu"]["value"] == 5
+
+
+def test_bitset_keeps_positions_and_std_array_is_an_array():
+    t, _ = run_case("std_bitset_array.cpp")
+    assert t["stdout"] == "10000101 3 9 1\n"
+    last = t["steps"][-1]
+    loc = last["stack"][-1]["locals"]
+    assert loc["bs"]["value"] == [1, 0, 1, 0, 0, 0, 0, 1] and loc["bs"]["kind"] == "bitset"
+    assert loc["m"]["value"] == [[1, 2], [3, 4]] and loc["m"]["kind"] == "array"
+    assert last["globals"]["g"]["value"] == [9, 8, 7, 6]
+    big = last["globals"]["big"]
+    assert big["size"] == 100000 and big["truncated"] and big["value"][3] == 1
+
+
+def test_deep_recursion_only_marks_frames_that_changed():
+    # stack bị cắt còn 40 frame: biến của frame ngoài không đổi thì không được đánh dấu "vừa đổi"
+    t, _ = run_case("deep_dfs.cpp")
+    deep = [s for s in t["steps"] if s.get("stack_truncated") and s["func"] == "dfs"]
+    assert deep
+    for s in deep:
+        inner = len(s["stack"]) - 1
+        assert all(int(ref.split(":")[0]) >= inner - 1 for ref in s["changed"] if not ref.startswith("g:")), s["changed"]
+
+
+def test_variable_is_hidden_until_its_declaration_line_ran():
+    t, _ = run_case("decl_line.cpp")
+    assert t["stdout"] == "5 20\n"
+    steps = t["steps"]
+    main_at = lambda ln: [s["stack"][-1]["locals"] for s in steps if s["stack"][-1]["func"].startswith("main") and s["line"] == ln]
+    for_header = main_at(9)
+    assert "i" not in for_header[0]
+    assert [loc["i"]["value"] for loc in for_header[1:]] == [0, 1, 2]
+    assert "t" not in main_at(10)[0]
+    assert "x" not in main_at(13)[0] and "y" not in main_at(14)[0]
+    f_first = [s["stack"][-1]["locals"] for s in steps if s["stack"][-1]["func"].startswith("f") and s["line"] == 4]
+    assert len(f_first) == 2 and all("r" not in loc and loc["a"]["arg"] for loc in f_first)
+
+
+def test_char_array_is_a_string_even_with_garbage_after_nul():
+    t, _ = run_case("char_array.cpp")
+    loc = t["steps"][-1]["stack"][-1]["locals"]
+    assert loc["buf"] == {**loc["buf"], "value": "xyz", "kind": "string"}
+    assert loc["word"]["value"] == "hé"
+    assert loc["bytes"]["value"] == [1, 200, 3] and loc["bytes"]["kind"] == "array"
+
+
+def test_pointer_variable_shows_what_it_points_to():
+    t, _ = run_case("pointer_target.cpp")
+    assert t["stdout"] == "28hi1\n"
+    loc = t["steps"][-1]["stack"][-1]["locals"]
+    assert loc["p"]["kind"] == "pointer" and loc["p"]["target"] == 8
+    head = loc["head"]["target"]
+    assert head["val"] == 2 and isinstance(head["next"], str) and head["next"].startswith("0x")
+    assert loc["msg"]["target"] == "hi"
+    assert loc["list"]["value"][1] is None and "target" not in loc["list"]
+
+
+def test_abort_error_names_the_exception_or_failed_assert():
+    t, _ = run_case("abort_reason.cpp")
+    assert t["status"] == "runtime_error"
+    assert "std::out_of_range" in t["error"] and "(which is 3)" in t["error"] and "dòng 6" in t["error"]
+    assert t["steps"][-1]["error"] == t["error"]
+    t, _ = run_case("assert_reason.cpp")
+    assert "assert sai: n % 2 == 0" in t["error"]

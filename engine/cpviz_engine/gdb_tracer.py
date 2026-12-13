@@ -110,7 +110,17 @@ def scalar(val):
         return chr(c) if 32 <= c < 127 else c
     if code == gdb.TYPE_CODE_ENUM:
         return clip(val)
+    if t.sizeof > 8:
+        return safe_int(wide_int(val, t))
     return safe_int(int(val))
+
+
+def wide_int(val, t):
+    """__int128 (hay dùng trong CP): int(val) của gdb báo lỗi với số nguyên quá 8 byte."""
+    raw = bytes(val.bytes) if hasattr(val, "bytes") else bytes(
+        gdb.selected_inferior().read_memory(int(val.address), t.sizeof))
+    signed = "unsigned" not in str(t)
+    return int.from_bytes(raw, "little", signed=signed)
 
 
 def fast_scalar_array(val, elem_t, n, cap, zero_trim):
@@ -295,6 +305,8 @@ def to_json(val, depth=0, zero_trim=False):
             if not hasattr(vis, "children"):
                 s = vis.to_string()
                 return (clip(s) if s is not None else None), {"kind": "opaque"}
+            if str(st).startswith("std::bitset<"):
+                return bitset_bits(vis, st, depth)
             summary = vis.to_string()
             summary = str(summary) if summary is not None else ""
             m = SIZE_RE.search(summary)
@@ -341,9 +353,13 @@ def to_json(val, depth=0, zero_trim=False):
             lo, hi = st.range()
             n = hi - lo + 1
             elem_t = st.target().strip_typedefs()
-            if elem_t.code == gdb.TYPE_CODE_CHAR or (elem_t.code == gdb.TYPE_CODE_INT and elem_t.sizeof == 1):
+            # chỉ `char`: mảng `unsigned char` / `uint8_t` trong CP thường là mảng số.
+            # Byte sau NUL là rác (mảng chưa gán hết) nên chỉ giải mã tới NUL, và không để
+            # một byte UTF-8 hỏng làm rơi xuống nhánh mảng số.
+            if elem_t.sizeof == 1 and str(elem_t.unqualified()) in ("char", "signed char"):
                 try:
-                    return clip(val.string(length=min(n, MAX_CHARS + 1)).split("\x00")[0]), {"kind": "string"}
+                    raw = bytes(gdb.selected_inferior().read_memory(int(val.address), min(n, MAX_CHARS + 1)))
+                    return clip(raw.split(b"\x00")[0].decode("utf-8", errors="replace")), {"kind": "string"}
                 except Exception:
                     pass
             cap = MAX_ELEMS if depth == 0 else max(8, MAX_ELEMS // 4)
@@ -363,8 +379,25 @@ def to_json(val, depth=0, zero_trim=False):
             return items, {"kind": "array", "size": n, "truncated": len(items) < n}
         if code == gdb.TYPE_CODE_PTR:
             addr = int(val)
-            return (hex(addr) if addr else None), {"kind": "pointer"}
+            meta = {"kind": "pointer"}
+            pointee = st.target().strip_typedefs()
+            # Địa chỉ thô không giúp người học: biến con trỏ (không phải con trỏ nằm trong
+            # mảng/struct) kèm giá trị nó trỏ tới, một tầng, để không lần theo cả danh sách liên kết.
+            if addr and depth == 0 and (pointee.code in SCALAR_CODES or pointee.code == gdb.TYPE_CODE_STRUCT):
+                if pointee.sizeof == 1 and str(pointee.unqualified()) in ("char", "signed char"):
+                    try:
+                        meta["target"] = clip(val.string(errors="replace", length=MAX_CHARS + 1).split("\x00")[0])
+                    except Exception:
+                        pass
+                else:
+                    target, tmeta = to_json(val.dereference(), 1)
+                    if tmeta.get("kind") != "error":
+                        meta["target"] = target
+            return (hex(addr) if addr else None), meta
         if code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
+            if str(st).startswith("std::array<"):
+                # libstdc++ không có pretty printer cho std::array: bỏ lớp vỏ _M_elems
+                return to_json(val["_M_elems"], depth, zero_trim)
             if depth >= MAX_DEPTH:
                 return "…", {"kind": "struct"}
             out = {}
@@ -383,6 +416,30 @@ def to_json(val, depth=0, zero_trim=False):
         return "?", {"kind": "error", "error": clip(e)[:80]}
 
 
+def bitset_bits(vis, st, depth):
+    """Printer của libstdc++ chỉ liệt kê các bit bật ([0] = 1, [2] = 1…), mất vị trí nếu chỉ
+    giữ giá trị. Trả đủ dãy bit theo chỉ số để khớp với bs[i] trong code."""
+    n = int(st.template_argument(0))
+    cap = MAX_ELEMS if depth == 0 else max(8, MAX_ELEMS // 4)
+    bits = [0] * min(n, cap)
+    for name, child in vis.children():
+        i = int(str(name).strip("[]"))
+        if i >= len(bits):
+            break
+        bits[i] = 1 if int(child) else 0
+    return bits, {"kind": "bitset", "size": n, "truncated": n > len(bits)}
+
+
+# (frame_key, block.start, tên) của biến đã thấy ở một dòng khác dòng khai báo. Biến khai báo
+# đúng dòng sắp chạy (`for (int i = 0; ...)`, `int x = f();`) chưa được gán: giá trị là rác của
+# stack, nên chỉ hiện sau khi chương trình đã đi qua dòng đó trong lần gọi hàm này.
+_BORN = set()
+
+
+def forget_dead_frames(live_keys):
+    _BORN.difference_update({b for b in _BORN if b[0] not in live_keys})
+
+
 def frame_vars(frame):
     out = {}
     try:
@@ -390,6 +447,7 @@ def frame_vars(frame):
     except RuntimeError:
         return out
     cur_line = frame.find_sal().line
+    fkey = frame_key(frame)
     seen = set()
     while block is not None and not block.is_global and not block.is_static:
         for sym in block:
@@ -400,6 +458,11 @@ def frame_vars(frame):
             # chỉ hiện biến đã được khai báo tới dòng hiện tại
             if sym.line and cur_line and sym.line > cur_line and not sym.is_argument:
                 continue
+            born = (fkey, block.start, sym.name)
+            if not sym.is_argument and born not in _BORN:
+                if sym.line == cur_line:
+                    continue
+                _BORN.add(born)
             seen.add(sym.name)
             v, meta = to_json(sym.value(frame))
             out[sym.name] = {"type": clip(sym.type), "value": v, **meta,
@@ -492,6 +555,7 @@ def snapshot(step_no, prev_flat):
     if not frames:
         return None, prev_flat
     inner = frames[-1]
+    forget_dead_frames({frame_key(f) for f in frames})
     depth = max(DEPTH.update(frame_rbp(inner)), len(frames))
     stack = []
     n = len(frames)
@@ -507,14 +571,26 @@ def snapshot(step_no, prev_flat):
     for sym in global_syms(inner):
         v, meta = to_json(sym.value(), zero_trim=True)
         globs[sym.name] = {"type": clip(sym.type), "value": v, **meta}
-    # đánh dấu biến thay đổi so với bước trước
+    # So sánh theo độ sâu tuyệt đối của frame: khi stack bị cắt còn MAX_FRAMES frame trong cùng,
+    # chỉ số i dịch đi mỗi lần gọi đệ quy, so theo i thì mọi frame đều bị coi là "vừa đổi".
+    # changed vẫn ghi theo chỉ số i trong stack của bước này (định dạng trace v1).
+    # Frame ngoài vừa lọt vào cửa sổ 40 frame (không có ở bước trước) cũng không tính là đổi.
     flat = {}
+    out_key = {}
+    fresh_ok = set()
+    base = depth - n
     for i, fr in enumerate(stack):
         for k, v in fr["locals"].items():
-            flat[f"{i}:{fr['func']}:{k}"] = json.dumps(v["value"], sort_keys=True)
+            key = f"{base + i}:{fr['func']}:{k}"
+            flat[key] = json.dumps(v["value"], sort_keys=True)
+            out_key[key] = f"{i}:{fr['func']}:{k}"
+            if i == n - 1 or not stack_truncated:
+                fresh_ok.add(key)
     for k, v in globs.items():
         flat[f"g:{k}"] = json.dumps(v["value"], sort_keys=True)
-    changed = [k for k, v in flat.items() if prev_flat.get(k) != v]
+        fresh_ok.add(f"g:{k}")
+    changed = [out_key.get(k, k) for k, v in flat.items()
+               if (k in prev_flat and prev_flat[k] != v) or (k not in prev_flat and k in fresh_ok)]
     snap = {
         "step": step_no,
         "line": inner.find_sal().line,

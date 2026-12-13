@@ -22,6 +22,15 @@ test("lỗi khi chạy: SIGSEGV, dòng lỗi, nút tới bước dừng", async 
   await expect(page.locator(".code .ln.err")).toHaveAttribute("data-line", "6");
 });
 
+test("lỗi khi chạy do ngoại lệ / assert: hiện lý do", async ({ page }) => {
+  await runCode(page, "#include <bits/stdc++.h>\nint main() {\n    std::vector<int> v = {1, 2, 3};\n    int s = 0;\n    for (int i = 0; i <= 3; i++) s += v.at(i);\n    return s;\n}\n");
+  await expect(page.locator(".banner.err")).toContainText("Lỗi khi chạy (RE) ở dòng 5");
+  await expect(page.locator(".banner.err pre")).toContainText("Ngoại lệ không được bắt: std::out_of_range");
+  await expect(page.locator(".banner.err pre")).toContainText("(which is 3)");
+  await runCode(page, "#include <cassert>\nint main() {\n    int n = 3;\n    assert(n % 2 == 0);\n}\n");
+  await expect(page.locator(".banner.err pre")).toHaveText("assert sai: n % 2 == 0");
+});
+
 test("quá thời gian: dòng chạy nhiều nhất bấm được", async ({ page }) => {
   test.setTimeout(120_000);
   await runCode(page, "#include <bits/stdc++.h>\nint main() {\n    long long s = 0;\n    for (int i = 0; i < 10; ) {\n        s += i;\n    }\n    printf(\"%lld\", s);\n}\n");

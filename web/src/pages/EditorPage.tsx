@@ -1,5 +1,5 @@
 // Trang chính: editor + stdin bên trái, kết quả/trình xem bên phải.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, watchRun } from "../lib/api";
 import type { AppConfig, RunView, ShareCreated, Trace } from "../lib/types";
 import { useViewer } from "../lib/store";
@@ -46,11 +46,35 @@ export function EditorPage() {
     };
   }, [clear]);
 
-  // lưu nháp (trễ 400 ms)
+  // Lưu nháp trễ 400 ms, chỉ khi người dùng đã sửa: ghi lại bản vừa đọc lúc mở trang sẽ đè bản
+  // nháp mà tab khác (hoặc test) vừa ghi. Đóng/tải lại trang khi còn chờ thì ghi ngay.
+  const edited = useRef(false);
   useEffect(() => {
-    const id = window.setTimeout(() => saveDraft({ code, stdin, std }), 400);
-    return () => clearTimeout(id);
-  }, [code, stdin, std]);
+    if (!edited.current) {
+      edited.current = code !== initial.code || stdin !== initial.stdin || std !== initial.std;
+      if (!edited.current) return;
+    }
+    const flush = () => {
+      window.removeEventListener("pagehide", flush);
+      saveDraft({ code, stdin, std });
+    };
+    const id = window.setTimeout(flush, 400);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [code, stdin, std, initial]);
+
+  // Màn hình hẹp: kết quả nằm dưới editor, cuộn tới đó sau khi kết quả đã vẽ xong. Cuộn trong
+  // requestAnimationFrame ngay sau setPhase thì đôi khi chạy trước lúc React vẽ, trang còn ngắn
+  // nên gần như không cuộn được (test mobile.spec lúc đỏ lúc xanh).
+  const scrollToResult = useRef(false);
+  useLayoutEffect(() => {
+    if (phase.kind !== "done" || !scrollToResult.current) return;
+    scrollToResult.current = false;
+    if (window.matchMedia("(max-width: 820px)").matches) rightRef.current?.scrollIntoView({ block: "start" });
+  }, [phase]);
 
   const run = useCallback(async () => {
     if (phase.kind === "submitting" || phase.kind === "waiting" || phase.kind === "loading_trace") return;
@@ -85,10 +109,8 @@ export function EditorPage() {
       }
       if (!live()) return;
       load(trace, view, 0);
+      scrollToResult.current = true;
       setPhase({ kind: "done", run: view, trace, code: sentCode, stdin: sentStdin });
-      // màn hình hẹp: kết quả nằm dưới editor, cuộn tới đó
-      if (window.matchMedia("(max-width: 820px)").matches)
-        requestAnimationFrame(() => rightRef.current?.scrollIntoView({ block: "start" }));
     } catch (e) {
       if (ac.signal.aborted) return;
       const err = e instanceof ApiError ? e : new ApiError(0, "unknown", String(e));

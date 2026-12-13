@@ -35,7 +35,8 @@ function VarsTable({ vars, pathOf }: { vars: Record<string, VarValue>; pathOf: (
           const v = vars[k];
           const path = pathOf(k);
           const prev = prevValue(steps, cur, path);
-          const isNew = cur > 0 && prev === undefined && path.scope === "l";
+          // frame ngoài vừa lọt vào cửa sổ 40 frame của stack sâu không phải biến mới
+          const isNew = cur > 0 && prev === undefined && path.scope === "l" && (!steps[cur].stack_truncated || path.frame === steps[cur].stack.length - 1);
           const chg = cur > 0 && prev !== undefined && !same(prev, v.value);
           const key = changeKey(path, steps, cur);
           const back = findChange(steps, cur, key, -1);
@@ -87,18 +88,20 @@ export function StackPanel() {
       </h2>
       <div className="frames">
         {st.stack_truncated && <div className="muted small">{t("stack.truncated")}</div>}
-        {frames.map(({ fr, i }) => (
-          <div key={i} className={"frame" + (i === st.stack.length - 1 ? " top" : "")}>
-            <div className="fh">
-              {fr.func}()<span>{t("stack.line", { line: fr.line })}</span>
+        {groupElided(frames).map((g) =>
+          "elided" in g ? (
+            <div key={"e" + g.from} className="frame elided muted small">
+              {t("stack.elided_group", { count: g.elided.length, funcs: summarizeFuncs(g.elided.map((x) => x.fr.func)) })}
             </div>
-            {fr.locals_elided ? (
-              <div className="muted small pad">{t("stack.elided")}</div>
-            ) : (
-              <VarsTable vars={fr.locals} pathOf={(name) => ({ scope: "l", frame: i, name })} />
-            )}
-          </div>
-        ))}
+          ) : (
+            <div key={g.i} className={"frame" + (g.i === st.stack.length - 1 ? " top" : "")}>
+              <div className="fh">
+                {g.fr.func}()<span>{t("stack.line", { line: g.fr.line })}</span>
+              </div>
+              <VarsTable vars={g.fr.locals} pathOf={(name) => ({ scope: "l", frame: g.i, name })} />
+            </div>
+          ),
+        )}
       </div>
     </div>
   );
@@ -115,4 +118,24 @@ export function GlobalsPanel() {
       </div>
     </div>
   );
+}
+
+type FrameItem = { fr: { func: string; line: number; locals: Record<string, VarValue>; locals_elided?: boolean }; i: number };
+
+/** Gộp các frame giữa stack sâu (không đọc biến) thành một dòng, thay vì hàng chục ô trống. */
+function groupElided(frames: FrameItem[]): (FrameItem | { elided: FrameItem[]; from: number })[] {
+  const out: (FrameItem | { elided: FrameItem[]; from: number })[] = [];
+  for (const f of frames) {
+    const last = out[out.length - 1];
+    if (!f.fr.locals_elided) out.push(f);
+    else if (last && "elided" in last) last.elided.push(f);
+    else out.push({ elided: [f], from: f.i });
+  }
+  return out;
+}
+
+function summarizeFuncs(names: string[]): string {
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+  return [...counts].map(([n, c]) => (c > 1 ? `${n}() ×${c}` : `${n}()`)).join(", ");
 }

@@ -89,7 +89,7 @@ _STEP_KEYS = {"step", "line", "func", "depth", "stack", "stack_truncated", "glob
               "stdout_len", "error"}
 _STEP_REQ = {"step", "line", "func", "depth", "stack", "globals", "changed", "stdout_len"}
 _FRAME_KEYS = {"func", "line", "locals", "locals_elided"}
-_VAR_KEYS = {"type", "value", "kind", "size", "used", "truncated", "summary", "arg", "error"}
+_VAR_KEYS = {"type", "value", "kind", "size", "used", "truncated", "summary", "arg", "error", "target"}
 _LIMIT_KEYS = {"max_steps", "time_limit_s", "max_elems", "max_value_chars"}
 NAME_MAX = 201
 MAX_VALUE_NESTING = 32
@@ -177,6 +177,8 @@ def _check_variables(obj, path, errs):
         if "error" in var and not _is_str(var["error"], NAME_MAX):
             errs.add(vp + "/error", "sai kiểu")
         _check_value(var["value"], vp + "/value", errs)
+        if "target" in var:
+            _check_value(var["target"], vp + "/target", errs)
 
 
 def _check_step(st, path, errs):

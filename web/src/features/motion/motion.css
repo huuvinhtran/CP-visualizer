@@ -1,0 +1,62 @@
+/* Hallmark · checked: 2026-12-13 · genre: modern-minimal (inferred) · shape: app screen
+ * floor: 0 FAIL · tokens and focus states live in src/styles.css
+ * built: the project · redesign: polish · v2.0.0 */
+/* Chuyển động theo bước (spec 008). Transition của phần trace chỉ bật dưới [data-motion="on"], tức
+   khi vừa đi đúng một bước hoặc đang tự chạy; kéo thanh tua, gõ số bước, Home/End thì đổi ngay.
+   Chỉ transform, opacity và màu. Thời lượng --dur-step do useStepMotion đặt trên gốc trình xem. */
+
+.code { isolation: isolate; }
+.exec-bg, .exec { position: absolute; left: 0; top: 0; pointer-events: none; }
+.exec-bg { right: 0; z-index: -1; background: var(--accent-soft); }
+.exec { z-index: 1; width: 20px; display: flex; align-items: center; justify-content: center; box-shadow: inset 3px 0 0 var(--accent); }
+.exec.err { box-shadow: inset 3px 0 0 var(--bad); }
+.exec[hidden] { display: none; }
+.exec .a-next { display: inline-flex; color: var(--next-ink); }
+[data-motion="on"] .exec-bg:not([data-far]), [data-motion="on"] .exec:not([data-far]) { transition: transform var(--dur-step) var(--ease-out); }
+
+[data-motion="on"] .cell, [data-motion="on"] table.vars td.v, [data-motion="on"] table.table2d td, [data-motion="on"] .code .ln {
+  transition: background-color var(--dur-step) var(--ease-out), border-color var(--dur-step) var(--ease-out);
+}
+[data-motion="on"] svg.tree .node rect { transition: fill var(--dur-step) var(--ease-out), stroke var(--dur-step) var(--ease-out); }
+[data-motion="on"] svg.tree .edge { transition: stroke var(--dur-step) var(--ease-out); }
+[data-motion="off"] .code .ln { transition: none; }
+
+/* phần tử được FLIP phải là hộp khối để nhận transform; hộp chứa có position để đo offsetLeft/Top */
+.cv { display: inline-block; }
+.cell .ptr { display: inline-flex; gap: 2px; }
+.cell .ptr span { display: inline-block; }
+.arr, .frames, .table2d-wrap { position: relative; }
+
+.narration { display: flex; align-items: baseline; gap: 12px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.narration .lbl { flex: none; font-size: 12px; color: var(--muted); }
+.narration .items { display: flex; gap: 16px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.narration .item { flex: none; }
+.narration .item:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.narration .quiet { color: var(--muted); }
+.narration code { font: 500 12px/20px var(--mono); color: var(--ink); font-variant-ligatures: none; }
+
+.status.judge { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; padding: 16px 20px; }
+.status.judge::before { content: none; }
+.status.judge ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.status.judge li { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.status.judge li.done { color: var(--ink-2); }
+.status.judge li.now { color: var(--ink); font-weight: 500; }
+.status.judge .stage-mark {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid var(--line-strong); font: 500 11px/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.status.judge li.done .stage-mark { border-color: var(--good); color: var(--good); }
+.status.judge li.now .stage-mark { border: 2px solid var(--accent); border-right-color: transparent; animation: spin 0.8s linear infinite; }
+.status.judge .elapsed { font: 12px/20px var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.tabs { position: relative; }
+.tabs .tab-ind {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 16px) / 3); border-radius: 6px;
+  background: var(--panel); box-shadow: var(--shadow-2);
+  transform: translateX(calc(var(--tab, 0) * (100% + 4px))); transition: transform var(--dur-short) var(--ease-out);
+}
+.tabs button { position: relative; z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .status.judge li.now .stage-mark { border-right-color: var(--accent); }
+}

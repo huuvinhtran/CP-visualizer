@@ -124,13 +124,13 @@ test.describe("điều hướng", () => {
     await expect(page.locator(".controls .play")).toHaveText("Dừng");
     await expect.poll(async () => Number(await stepInput(page).inputValue())).toBeGreaterThan(3);
     await page.keyboard.press("Space");
-    await expect(page.locator(".controls .play")).toHaveText("Chạy");
+    await expect(page.locator(".controls .play")).toHaveText("Phát");
     const s = await stepInput(page).inputValue();
     await page.waitForTimeout(400);
     await expect(stepInput(page)).toHaveValue(s);
     // tự dừng ở cuối
     await page.keyboard.press("Space");
-    await expect(page.locator(".controls .play")).toHaveText("Chạy", { timeout: 20_000 });
+    await expect(page.locator(".controls .play")).toHaveText("Phát", { timeout: 20_000 });
     const total = (await page.locator(".stepbox").innerText()).match(/\/\s*(\d+)/)![1];
     await expect(stepInput(page)).toHaveValue(total);
   });

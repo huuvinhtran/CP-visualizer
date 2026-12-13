@@ -25,6 +25,10 @@ test("chạy ví dụ và xem trên điện thoại", async ({ page }) => {
   // không tràn ngang
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+  // bước qua hàm được gọi cũng có trên điện thoại (nút chỉ có biểu tượng)
+  const at = Number(await stepInput(page).inputValue());
+  await page.getByRole("button", { name: "Bước qua" }).tap();
+  await expect.poll(async () => Number(await stepInput(page).inputValue())).toBeGreaterThan(at);
   // gõ code trong textarea rồi chạy
   await page.locator(".plain-editor").fill("#include <cstdio>\nint main() {\n    int x = 7;\n    printf(\"%d\\n\", x * 6);\n}\n");
   await expect(page.getByText("Code đã thay đổi")).toBeVisible();

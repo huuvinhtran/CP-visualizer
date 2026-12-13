@@ -1,11 +1,30 @@
 // Nhãn kỹ thuật (luật tĩnh của engine) + độ phức tạp ước lượng. Rê chuột: tô dòng làm bằng chứng.
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { Detection, Technique } from "../lib/types";
 import { useViewer } from "../lib/store";
 import { api } from "../lib/api";
 import { useI18n } from "../i18n";
 import { techGroup, techName } from "../i18n/techniques";
 import { Check, Flag } from "lucide-react";
+
+// "O((n + q) · α(n)) + O((n + q) log n)" → từng hạng tử O(...) để mỗi hạng tử không bị ngắt dòng giữa ngoặc
+function terms(estimate: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < estimate.length; i++) {
+    const c = estimate[i];
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (depth === 0 && estimate.startsWith(" + ", i)) {
+      out.push(estimate.slice(start, i));
+      start = i + 3;
+      i += 2;
+    }
+  }
+  out.push(estimate.slice(start));
+  return out;
+}
 
 export function Techniques({ detection, status, feedbackTarget }: { detection: Detection | null; status?: string | null; feedbackTarget?: { run_id?: string; share_slug?: string } }) {
   const { t, locale } = useI18n();
@@ -48,14 +67,18 @@ export function Techniques({ detection, status, feedbackTarget }: { detection: D
       </div>
       {detection.complexity?.estimate && (
         <div className="complexity">
-          <span>{t("tech.complexity")}</span>
-          <b>{detection.complexity.estimate}</b>
-          {detection.max_level && (
-            <>
-              <span className="dot" aria-hidden>·</span>
-              <span>{t("tech.max_level", { level: detection.max_level })}</span>
-            </>
-          )}
+          <span>
+            {t("tech.complexity")}
+            <b>
+              {terms(detection.complexity.estimate).map((x, i) => (
+                <Fragment key={i}>
+                  {i > 0 && " + "}
+                  <span className="term">{x}</span>
+                </Fragment>
+              ))}
+            </b>
+          </span>
+          {detection.max_level && <span>{t("tech.max_level", { level: detection.max_level })}</span>}
         </div>
       )}
     </div>

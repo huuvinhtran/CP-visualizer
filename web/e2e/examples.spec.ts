@@ -1,6 +1,6 @@
 // Mọi ví dụ có sẵn chạy được trọn vẹn, đi tới bước cuối thì stdout đúng.
 import { expect, test } from "@playwright/test";
-import { stdoutPane, watchErrors } from "./helpers";
+import { stdoutPane, stepInput, watchErrors } from "./helpers";
 
 const EXPECTED: Record<string, string | RegExp> = {
   sum: "Tong: 13\nLon nhat: 7\n",
@@ -31,7 +31,14 @@ for (const [id, out] of Object.entries(EXPECTED)) {
       await expect(page.locator(".code .ln.err")).toHaveAttribute("data-line", "11");
     }
     if (id === "segment_tree") await expect(page.locator("svg.tree .node")).not.toHaveCount(0);
-    if (id === "dsu_fenwick") await expect(page.locator(".sem")).toHaveCount(2);
+    if (id === "dsu_fenwick") {
+      await expect(page.locator(".sem")).toHaveCount(2);
+      // bit[] còn toàn 0 nên bị cắt đuôi; các ô đệm 0 không được tô vàng như vừa đổi
+      await stepInput(page).fill("12");
+      await stepInput(page).press("Enter");
+      await expect(page.locator(".sem").nth(1).locator(".cell")).toHaveCount(6);
+      await expect(page.locator(".sem").nth(1).locator(".cell.chg")).toHaveCount(0);
+    }
     if (id === "lcs") await expect(page.locator("table.table2d")).toBeVisible();
     expect(errors).toEqual([]);
   });

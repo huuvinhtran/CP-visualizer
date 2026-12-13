@@ -11,6 +11,7 @@ import { CodeEditor } from "../components/CodeEditor";
 import { FooterLinks, Header } from "../components/Header";
 import { Outcome } from "../components/Outcome";
 import { ShareDialog } from "../components/ShareDialog";
+import { JudgeStatus } from "../features/motion/JudgeStatus";
 import { ArrowRight, Link2, PanelLeftClose, PanelLeftOpen, Play } from "lucide-react";
 
 type Phase =
@@ -204,7 +205,7 @@ export function EditorPage() {
 
       <main className={"split" + (wide ? " wide" : "")}>
         <section className="left">
-          <div className="panel editor-panel">
+          <div className="panel field editor-panel">
             <h2>
               {t("panel.editor")}
               <button className="icon" onClick={() => setWide(!wide)} title={t(wide ? "editor.expand" : "editor.collapse")} aria-label={t(wide ? "editor.expand" : "editor.collapse")}>
@@ -215,7 +216,7 @@ export function EditorPage() {
               <CodeEditor value={code} onChange={setCode} diagnostics={diagnostics} onRun={run} />
             </div>
           </div>
-          <div className="panel">
+          <div className="panel field">
             <h2>{t("panel.stdin")}</h2>
             <textarea className="stdin" value={stdin} onChange={(e) => setStdin(e.target.value)} spellCheck={false} aria-label={t("panel.stdin")} placeholder={t("editor.stdin_placeholder")} />
           </div>
@@ -260,15 +261,11 @@ function Status({ phase }: { phase: Phase }) {
         </div>
       );
     case "submitting":
-      return <div className="status">{t("status.submitting")}</div>;
-    case "waiting": {
-      const r = phase.run;
-      if (r?.state === "running") return <div className="status">{t("status.running")}</div>;
-      if (r && r.queue_position) return <div className="status">{t("status.queued_pos", { pos: r.queue_position })}</div>;
-      return <div className="status">{t("status.queued")}</div>;
-    }
+      return <JudgeStatus stage="send" />;
+    case "waiting":
+      return phase.run?.state === "running" ? <JudgeStatus stage="run" /> : <JudgeStatus stage="queue" queuePos={phase.run?.queue_position} />;
     case "loading_trace":
-      return <div className="status">{t("status.loading_trace")}</div>;
+      return <JudgeStatus stage="load" />;
     case "error":
       return (
         <div className="banner err" role="alert">
@@ -281,8 +278,16 @@ function Status({ phase }: { phase: Phase }) {
   }
 }
 
-const PREVIEW_CODE = ["for (int i = 1; i < n; i++)", "    if (a[i] > a[best])", "        best = i;"];
-const PREVIEW_CELLS = [4, 2, 7, 1, 3];
+// Hình minh hoạ là một bước thật của ví dụ mặc định (sum): vòng lặp ở i = 2, dòng 13 vừa chạy, sắp
+// chạy dòng 14. Lấy dòng code và mảng từ chính file ví dụ để hình không bao giờ lệch khỏi code.
+const PREVIEW_FROM = 12;
+const PREVIEW_AT = 2;
+const PREVIEW_CODE = (() => {
+  const lines = EXAMPLES[0].code.split("\n").slice(PREVIEW_FROM - 1, PREVIEW_FROM + 2);
+  const indent = Math.min(...lines.map((l) => l.length - l.trimStart().length));
+  return lines.map((l) => l.slice(indent));
+})();
+const PREVIEW_CELLS = EXAMPLES[0].stdin.trim().split(/\s+/).slice(1);
 
 function Preview() {
   return (
@@ -300,16 +305,16 @@ function Preview() {
               </span>
             ) : null}
           </span>
-          <span className="no">{12 + i}</span>
+          <span className="no">{PREVIEW_FROM + i}</span>
           <span>{src}</span>
         </div>
       ))}
       <div className="arr">
         {PREVIEW_CELLS.map((v, i) => (
-          <span key={i} className={"cell" + (i === 2 ? " chg hl" : "")}>
+          <span key={i} className={"cell" + (i === PREVIEW_AT ? " hl" : "")}>
             <i>{i}</i>
             {v}
-            {i === 2 ? <span className="ptr">i</span> : <i>&nbsp;</i>}
+            {i === PREVIEW_AT ? <span className="ptr">↑i</span> : <i>&nbsp;</i>}
           </span>
         ))}
       </div>

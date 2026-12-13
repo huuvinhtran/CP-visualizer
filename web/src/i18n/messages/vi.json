@@ -64,11 +64,13 @@
   "ctl.call_mark": "Gọi {func}() ở bước {step}",
   "aria.step": "Bước {step}, dòng {line}, hàm {func}",
   "stack.line": "dòng {line}",
-  "stack.elided": "(ẩn biến của frame ở giữa stack sâu)",
+  "stack.elided_group": "… {count} frame ở giữa (không hiện biến): {funcs}",
   "stack.truncated": "Stack quá sâu: chỉ hiện 40 frame trong cùng.",
   "vars.none": "(không có)",
   "vars.prev_change": "Lần đổi trước của {name}",
   "vars.next_change": "Lần đổi kế tiếp của {name}",
+  "value.top": "đỉnh",
+  "value.front": "đầu",
   "value.empty": "(rỗng)",
   "value.more": "… ({total} phần tử)",
   "value.array_rest_zero": "(mảng {size} phần tử, phần còn lại = 0)",
@@ -189,5 +191,7 @@
   "result.goto_stop": "Tới bước chương trình dừng",
   "nav.other_lang": "English",
   "result.memory_limit_line": "Tràn bộ nhớ (MLE) ở dòng {line}: chương trình dùng quá 1 GiB RAM",
-  "value.all_zero": "(toàn 0)"
+  "value.all_zero": "(mảng {size} phần tử, toàn 0)",
+  "result.abort_exception": "Ngoại lệ không được bắt: {type}",
+  "result.abort_assert": "assert sai: {expr}"
 }

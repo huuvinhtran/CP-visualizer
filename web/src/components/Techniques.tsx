@@ -4,9 +4,10 @@ import type { Detection, Technique } from "../lib/types";
 import { useViewer } from "../lib/store";
 import { api } from "../lib/api";
 import { useI18n } from "../i18n";
+import { techGroup, techName } from "../i18n/techniques";
 
 export function Techniques({ detection, status, feedbackTarget }: { detection: Detection | null; status?: string | null; feedbackTarget?: { run_id?: string; share_slug?: string } }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const setEvidence = useViewer((s) => s.setEvidence);
   const [reported, setReported] = useState<Set<string>>(new Set());
   if (!detection) {
@@ -31,10 +32,10 @@ export function Techniques({ detection, status, feedbackTarget }: { detection: D
             className={"chip" + (tech.primary === false ? " secondary" : "")}
             onMouseEnter={() => setEvidence(tech.evidence.map((e) => e.line))}
             onMouseLeave={() => setEvidence([])}
-            title={t("tech.title", { group: tech.group, ref: tech.reference ?? "", lines: tech.evidence.map((e) => e.line).join(", ") })}
+            title={t("tech.title", { group: techGroup(locale, tech.group), ref: tech.reference ?? "", lines: tech.evidence.map((e) => e.line).join(", ") })}
           >
             <span className={"lv " + tech.level}>{tech.level}</span>
-            {tech.name}
+            {techName(locale, tech)}
             {feedbackTarget && (
               <button className="mini flag" onClick={() => report(tech)} disabled={reported.has(tech.id)} title={t("tech.report")} aria-label={t("tech.report")}>
                 {reported.has(tech.id) ? "✓" : "⚑"}

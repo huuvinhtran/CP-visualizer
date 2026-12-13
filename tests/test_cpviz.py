@@ -29,6 +29,17 @@ EXPECTED = {
     "sieve_pow.cpp": ({"sieve", "binpow", "mod_inverse"}, set()),
     "kruskal.cpp": ({"kruskal", "dsu"}, set()),
     "binsearch_answer.cpp": ({"binary_search_answer"}, set()),
+    "sparse_table.cpp": ({"sparse_table"}, set()),
+    "lcs.cpp": ({"lcs_edit"}, {"sparse_table"}),
+    "two_pointers.cpp": ({"two_pointers"}, set()),
+    "trie.cpp": ({"trie"}, set()),
+    "matrix_expo.cpp": ({"matrix_expo"}, set()),
+    "convex_hull.cpp": ({"convex_hull"}, set()),
+    "digit_dp.cpp": ({"digit_dp"}, set()),
+    "prim.cpp": ({"prim"}, {"dijkstra"}),
+    "fibonacci_memo.cpp": ({"memoization"}, set()),
+    "zero_one_bfs.cpp": ({"zero_one_bfs"}, {"dijkstra"}),
+    "deque_palindrome.cpp": (set(), {"zero_one_bfs"}),
 }
 
 EXPECTED_COMPLEXITY = {

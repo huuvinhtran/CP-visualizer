@@ -12,6 +12,7 @@ export interface VarValue {
   truncated?: boolean;
   summary?: string;
   arg?: boolean;
+  target?: Json;
 }
 
 export interface Frame {

@@ -33,6 +33,18 @@ test("bản nháp được giữ khi tải lại trang", async ({ page }) => {
   await expect(page.locator("textarea.stdin")).toHaveValue("9 9 9");
 });
 
+test("bản nháp: mở trang không đè nháp tab khác vừa ghi; sửa rồi tải lại ngay vẫn giữ", async ({ page }) => {
+  await openWith(page, "int main() { return 0; }\n// nhap2-" + Date.now(), "1");
+  await page.evaluate(() => localStorage.setItem("cpviz.draft.v1", JSON.stringify({ code: "TAB_KHAC", stdin: "" })));
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cpviz.draft.v1")!).code)).toBe("TAB_KHAC");
+
+  await openWith(page, "int main() { return 0; }\n// nhap3-" + Date.now(), "1");
+  await page.locator("textarea.stdin").fill("7 7");
+  await page.reload();
+  await expect(page.locator("textarea.stdin")).toHaveValue("7 7");
+});
+
 test("Ctrl+Enter trong editor chạy code; thu gọn editor", async ({ page }) => {
   await openWith(page, "#include <cstdio>\nint main() {\n    printf(\"hi\\n\");\n}\n");
   await page.locator(".monaco-editor .view-lines").click();

@@ -64,11 +64,13 @@
   "ctl.call_mark": "Call to {func}() at step {step}",
   "aria.step": "Step {step}, line {line}, function {func}",
   "stack.line": "line {line}",
-  "stack.elided": "(variables of middle frames in a deep stack are hidden)",
+  "stack.elided_group": "… {count} frames in between (variables hidden): {funcs}",
   "stack.truncated": "Stack too deep: only the 40 innermost frames are shown.",
   "vars.none": "(none)",
   "vars.prev_change": "Previous change of {name}",
   "vars.next_change": "Next change of {name}",
+  "value.top": "top",
+  "value.front": "front",
   "value.empty": "(empty)",
   "value.more": "… ({total} elements)",
   "value.array_rest_zero": "(array of {size}, the rest = 0)",
@@ -189,5 +191,7 @@
   "result.goto_stop": "Go to the step where it stopped",
   "nav.other_lang": "Tiếng Việt",
   "result.memory_limit_line": "Memory limit exceeded (MLE) at line {line}: the program used more than 1 GiB",
-  "value.all_zero": "(all zeros)"
+  "value.all_zero": "(array of {size}, all zeros)",
+  "result.abort_exception": "Uncaught exception: {type}",
+  "result.abort_assert": "Failed assert: {expr}"
 }

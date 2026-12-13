@@ -117,6 +117,10 @@ kỹ sư SpaceX/Cursor). Mục tiêu: repo không thành "đống chắp vá" kh
 | `detect()` gần tuyến tính với code xấu | `engine/tests/test_detect_hardening.py` |
 | Chuỗi giao diện nằm trong file ngôn ngữ, đủ vi/en | `web/src/__tests__/i18n.test.ts` |
 | Luồng chính trên app chạy thật | `web/e2e/` (CI `web.yml`, job e2e) |
+| Giải thích AI chỉ hiện đoạn có trích dòng/bước/code đúng | `api/cpviz_api/explain/tests/` (CI `api.yml`) |
+| Comment chèn lệnh nằm trong khối dữ liệu, không đổi lời dặn hệ thống | `api/cpviz_api/explain/tests/test_api.py` |
+| Khoá Claude không lộ trong lỗi hay log | `api/cpviz_api/explain/tests/test_claude.py` |
+| Lời giải thích hiện bằng text node (HTML không thành thẻ) | `web/src/features/explain/__tests__/richText.test.ts` |
 
 ## Lộ trình
 

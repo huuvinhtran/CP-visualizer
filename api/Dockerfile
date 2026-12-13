@@ -4,8 +4,8 @@
 #   docker run --rm -e CPVIZ_DATABASE_URL=... cpviz-api python -m cpviz_api migrate
 #   docker run -d -p 8000:8000 --env-file api.env cpviz-api
 #
-# Máy này giữ bí mật (khoá DB, CPVIZ_COOKIE_SECRET, CPVIZ_IP_HASH_SECRET, sau này khoá API
-# Claude) nên KHÔNG chạy code người dùng: việc đó thuộc máy worker (worker/Dockerfile), nói
+# Máy này giữ bí mật (khoá DB, CPVIZ_COOKIE_SECRET, CPVIZ_IP_HASH_SECRET, khoá API
+# Claude CPVIZ_ANTHROPIC_API_KEY) nên KHÔNG chạy code người dùng: việc đó thuộc máy worker (worker/Dockerfile), nói
 # chuyện với API qua HTTPS bằng token worker.
 #
 # IP thật: không dùng --proxy-headers của uvicorn; API tự đọc X-Forwarded-For chỉ khi kết nối

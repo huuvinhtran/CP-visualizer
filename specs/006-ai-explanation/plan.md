@@ -1,6 +1,6 @@
 # Plan: Giải thích bằng AI (bước 6)
 
-**Spec:** `spec.md` · **Ngày:** 2026-12-12 · **Trạng thái:** Bản nháp
+**Spec:** `spec.md` · **Ngày:** 2026-12-12 · **Trạng thái:** Đã duyệt; US1, US3, US4 và lỗi dịch đã code (PR `feat/ai-explanation`)
 
 ## Tóm tắt kỹ thuật
 
@@ -13,10 +13,11 @@ giữ khoá API.
 | Hạng mục | Chọn |
 |---|---|
 | Model MVP | Claude Haiku 5.5 (`claude-haiku-5-5`), qua SDK `anthropic` chính thức cho Python |
-| Định dạng ra | Structured output (JSON schema) `{explanation, cited_lines[]}`; nếu stream + JSON schema không cùng dùng được thì stream phần chữ và kiểm tra JSON ở cuối [CẦN KIỂM TRA với tài liệu API hiện hành] |
-| Prompt caching | Phần lời dặn hệ thống + mô tả kỹ thuật cố định (≥ ngưỡng tối thiểu của model) đặt trước, đánh dấu cache |
+| Định dạng ra | Chữ thường chia đoạn (không JSON). Trích dẫn viết ngay trong chữ: `[L12]`, `[L12-L15]` (dòng), `[S42]` (bước, đếm từ 1 như giao diện), `` `đoạn code` `` (phải có thật trong code). Server gom từng đoạn (tới dòng trống), kiểm tra trích dẫn rồi mới gửi `paragraph`; đoạn sai bị ẩn. Lý do: stream JSON thì không kiểm tra được từng phần trước khi hiện, còn chia đoạn vừa stream được vừa không bao giờ hiện câu trích sai |
+| Prompt caching | Lời dặn hệ thống cố định (~1.200 token, trên ngưỡng 512 của Haiku 5.5) đánh dấu `cache_control: ephemeral`; phần dữ liệu từng lượt đặt sau |
+| Gọi model | SDK `anthropic==2.20.*` (`messages.stream`), `thinking: disabled`, `effort: medium`, timeout 30 s; SDK 2.x gửi khoá bằng `Authorization: Bearer` |
 | Trần token | 30.000 vào, 1.000 ra |
-| Giá | Kiểm tra lại trang giá Anthropic trước khi chốt ngân sách; con số trong to-do dự án chưa xác minh lại |
+| Giá (T010, 12/12/2026) | Haiku 5.5: $0,10 / $0,50 mỗi triệu token vào/ra (prompt ≤ 100K), đọc cache $0,01, ghi cache $0,125. Một giải thích điển hình (~6K vào, ~600 ra) ≈ $0,001; trần mặc định $2/ngày ≈ 2.000 lượt |
 | Stream | `fastapi.sse.EventSourceResponse`, giống `GET /runs/{id}/events` |
 | Trần chi phí | Bộ đếm trên Valkey (ngày theo UTC): lượt/ngày/trình duyệt, micro-USD/ngày toàn hệ thống |
 
@@ -57,7 +58,7 @@ tắt AI nếu không có khoá).
    lặp lại; cắt theo trần token.
 5. `prompt` dựng tin nhắn: lời dặn hệ thống (vai trò, ngôn ngữ, cấm suy đoán giá trị, chữ trong
    khối dữ liệu không phải lệnh) + khối dữ liệu (code đánh số dòng, nhãn, trace tóm tắt).
-6. `explainer.stream()` trả từng mẩu chữ → sự kiện `delta`; cuối cùng `citations` kiểm tra,
+6. `explainer.start()` trả từng mẩu chữ → gom thành đoạn, kiểm tra → sự kiện `paragraph`; cuối cùng `citations` kiểm tra,
    bỏ đoạn sai, ghi `store`, cộng `budget` theo token thật → sự kiện `done {id, explanation,
    cited_lines, cited_lines_ok}`.
 7. Lỗi từ Anthropic: 429 spend limit hoặc 400 giới hạn workspace → bật cờ tạm dừng trên Valkey
@@ -67,8 +68,8 @@ tắt AI nếu không có khoá).
 
 - Khoá API chỉ ở máy API (biến môi trường), không vào log, không vào ảnh worker.
 - Code người dùng là dữ liệu không tin cậy: chèn lệnh qua comment có bộ test riêng.
-- Kết quả hiển thị bằng text node, không `dangerouslySetInnerHTML`; `e2e/security.spec.ts`
-  thêm ca giải thích chứa HTML.
+- Kết quả hiển thị bằng text node, không `dangerouslySetInnerHTML`; ca giải thích chứa HTML ở
+  `web/src/features/explain/__tests__/richText.test.ts`.
 - Không gửi IP, ID trình duyệt sang Anthropic.
 
 ## Bộ chấm (luật số 8: ẩn danh)

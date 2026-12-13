@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import errors, maintenance
 from .config import Settings
 from .context import AppContext
+from .explain import router as explain_router
 from .routes_internal import router as internal_router
 from .routes_public import router as public_router
 
@@ -55,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                            allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Delete-Token"])
     app.include_router(public_router)
     app.include_router(internal_router)
+    app.include_router(explain_router)
     return app
 
 

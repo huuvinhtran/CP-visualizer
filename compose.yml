@@ -22,6 +22,11 @@ x-api-env: &api-env
   CPVIZ_RUNS_PER_HOUR_IP: "5000"
   CPVIZ_RUNS_PER_HOUR_IP_HARD: "10000"
   CPVIZ_SHARES_PER_DAY_BROWSER: "500"
+  # Giải thích AI: đặt khoá thật bằng `CPVIZ_ANTHROPIC_API_KEY=... docker compose up -d`.
+  # Không có khoá thì dùng bản giả lập (không gọi mạng, không tốn tiền) để thử giao diện.
+  CPVIZ_ANTHROPIC_API_KEY: ${CPVIZ_ANTHROPIC_API_KEY:-}
+  CPVIZ_AI_FAKE: "1"
+  CPVIZ_AI_PER_BROWSER_DAILY: "200"
 
 services:
   postgres:

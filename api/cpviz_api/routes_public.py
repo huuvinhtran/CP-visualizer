@@ -29,6 +29,7 @@ from . import runs as runs_svc
 from . import shares as shares_svc
 from .context import AppContext, get_ctx
 from .errors import ApiError
+from .explain.votes import admit_vote
 from .identity import client_ip, ip_hmac, new_browser_cookie, read_browser_id, set_browser_cookie
 from .models import FEEDBACK_KINDS, feedback, traces
 
@@ -281,6 +282,7 @@ async def create_feedback(body: FeedbackCreate, request: Request, response: Resp
         if row is None or not body.technique_id:
             raise ApiError(422, "invalid_feedback", "Phản hồi 'nhãn sai' cần lượt chạy và kỹ thuật")
         code_snapshot = row["code"]  # giữ lâu dài làm dữ liệu cho model v2 (docs/mvp-scope.md)
+    await admit_vote(ctx, bid, body.kind, body.explanation_id)
     try:
         async with ctx.db.begin() as conn:
             fid = (await conn.execute(insert(feedback).values(
@@ -306,6 +308,8 @@ async def get_config(response: Response, ctx: Ctx):
         "turnstile_site_key": s.turnstile_site_key if ctx.turnstile.enabled else None,
         "engine_version": ctx.engine.fingerprint,
         "unshared_run_ttl_days": s.unshared_run_ttl_days,
+        "ai_enabled": ctx.explainer is not None,
+        "ai_per_day": s.ai_per_browser_daily,
     }
 
 

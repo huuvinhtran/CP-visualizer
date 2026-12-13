@@ -119,6 +119,17 @@ class Settings:
     sse_max_connections: int = 500
     sse_poll_s: float = 2.0
 
+    # giải thích AI (bước 6): không có khoá và không bật ai_fake thì tắt
+    anthropic_api_key: str = field(default="", repr=False)
+    ai_model: str = "claude-haiku-5-5"
+    ai_effort: str = "medium"
+    ai_fake: bool = False
+    ai_daily_usd: float = 2.0
+    ai_per_browser_daily: int = 10
+    ai_max_input_tokens: int = 30_000
+    ai_max_output_tokens: int = 1_000
+    ai_timeout_s: float = 30.0
+
     # việc nền
     background: bool = True
     reaper_interval_s: float = 5.0
@@ -158,6 +169,12 @@ class Settings:
             toolchain_id=_env("CPVIZ_TOOLCHAIN_ID", d.toolchain_id),
             detect_timeout_s=_float("CPVIZ_DETECT_TIMEOUT_S", d.detect_timeout_s),
             background=_bool("CPVIZ_BACKGROUND", d.background),
+            anthropic_api_key=_env("CPVIZ_ANTHROPIC_API_KEY", "") or "",
+            ai_model=_env("CPVIZ_AI_MODEL", d.ai_model),
+            ai_effort=_env("CPVIZ_AI_EFFORT", d.ai_effort),
+            ai_fake=_bool("CPVIZ_AI_FAKE", d.ai_fake),
+            ai_daily_usd=_float("CPVIZ_AI_DAILY_USD", d.ai_daily_usd),
+            ai_per_browser_daily=_int("CPVIZ_AI_PER_BROWSER_DAILY", d.ai_per_browser_daily),
         )
         kw.update(overrides)
         s = cls(**kw)

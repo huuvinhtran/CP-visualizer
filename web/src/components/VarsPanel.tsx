@@ -1,10 +1,11 @@
-// Call stack (frame trong cùng ở trên, tô xanh) + biến toàn cục. Bấm ‹ › cạnh tên biến để nhảy
+// Call stack (frame trong cùng ở trên, tô xanh) + biến toàn cục. Bấm hai nút mũi tên cạnh tên biến để nhảy
 // tới lần đổi giá trị trước/sau của biến đó.
 import type { Step, VarValue } from "../lib/types";
 import { changeKey, findChange, isNum, prevValue, same, type VarPath } from "../lib/trace";
 import { useViewer } from "../lib/store";
 import { useI18n } from "../i18n";
 import { ValueView, type Pointer } from "./ValueView";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const POINTER_NAMES = ["i", "j", "k", "l", "r", "c", "lo", "hi", "mid", "left", "right", "pos", "idx", "p", "x", "y", "u", "v", "cur"];
 
@@ -53,7 +54,7 @@ function VarsTable({ vars, pathOf }: { vars: Record<string, VarValue>; pathOf: (
                     title={t("vars.prev_change", { name: k })}
                     aria-label={t("vars.prev_change", { name: k })}
                   >
-                    ‹
+                    <ChevronLeft size={12} strokeWidth={2} aria-hidden />
                   </button>
                   <button
                     className="mini"
@@ -62,7 +63,7 @@ function VarsTable({ vars, pathOf }: { vars: Record<string, VarValue>; pathOf: (
                     title={t("vars.next_change", { name: k })}
                     aria-label={t("vars.next_change", { name: k })}
                   >
-                    ›
+                    <ChevronRight size={12} strokeWidth={2} aria-hidden />
                   </button>
                 </span>
               </td>

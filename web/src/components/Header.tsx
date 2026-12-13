@@ -1,6 +1,17 @@
 import type { ReactNode } from "react";
 import { navigate } from "../lib/router";
-import { useI18n } from "../i18n";
+import { useI18n, type MessageKey } from "../i18n";
+
+const SHORTCUTS: [string[], MessageKey][] = [
+  [["←", "→"], "key.step"],
+  [["Space"], "key.play"],
+  [["−", "+"], "key.speed"],
+  [["Home", "End"], "key.ends"],
+  [["PgUp", "PgDn"], "key.jump"],
+  [["F10"], "key.over"],
+  [["⇧F11"], "key.out"],
+  [["Ctrl", "Enter"], "key.run"],
+];
 
 export function Header({ children }: { children?: ReactNode }) {
   const { t, locale } = useI18n();
@@ -14,7 +25,7 @@ export function Header({ children }: { children?: ReactNode }) {
           navigate(`/${locale}/`);
         }}
       >
-        <img src="/favicon.svg" alt="" width={22} height={22} />
+        <img src="/favicon.svg" alt="" width={24} height={24} />
         {t("app.name")}
         <span className="beta">{t("app.beta")}</span>
       </a>
@@ -40,7 +51,8 @@ export function FooterLinks() {
   );
   return (
     <footer className="links">
-      {link("terms", t("nav.terms"))} · {link("privacy", t("nav.privacy"))} ·{" "}
+      {link("terms", t("nav.terms"))}
+      {link("privacy", t("nav.privacy"))}
       <a
         href={`/${other}/`}
         lang={other}
@@ -50,8 +62,18 @@ export function FooterLinks() {
         }}
       >
         {t("nav.other_lang")}
-      </a>{" "}
-      · <span>{t("footer.shortcuts")}</span>
+      </a>
+      <span className="keys">
+        <span className="sr-only">{t("footer.shortcuts")}</span>
+        {SHORTCUTS.map(([keys, label]) => (
+          <span className="key" key={label}>
+            {keys.map((k) => (
+              <kbd key={k}>{k}</kbd>
+            ))}
+            <span>{t(label)}</span>
+          </span>
+        ))}
+      </span>
     </footer>
   );
 }

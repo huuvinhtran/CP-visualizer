@@ -5,6 +5,7 @@ import { useViewer } from "../lib/store";
 import { api } from "../lib/api";
 import { useI18n } from "../i18n";
 import { techGroup, techName } from "../i18n/techniques";
+import { Check, Flag } from "lucide-react";
 
 export function Techniques({ detection, status, feedbackTarget }: { detection: Detection | null; status?: string | null; feedbackTarget?: { run_id?: string; share_slug?: string } }) {
   const { t, locale } = useI18n();
@@ -38,7 +39,7 @@ export function Techniques({ detection, status, feedbackTarget }: { detection: D
             {techName(locale, tech)}
             {feedbackTarget && (
               <button className="mini flag" onClick={() => report(tech)} disabled={reported.has(tech.id)} title={t("tech.report")} aria-label={t("tech.report")}>
-                {reported.has(tech.id) ? "✓" : "⚑"}
+                {reported.has(tech.id) ? <Check size={14} strokeWidth={1.75} aria-hidden /> : <Flag size={14} strokeWidth={1.75} aria-hidden />}
               </button>
             )}
           </span>
@@ -46,9 +47,15 @@ export function Techniques({ detection, status, feedbackTarget }: { detection: D
         {!detection.techniques.length && <span className="muted small">{t("tech.none")}</span>}
       </div>
       {detection.complexity?.estimate && (
-        <div className="muted small">
-          {t("tech.complexity")} <b>{detection.complexity.estimate}</b>
-          {detection.max_level && <> · {t("tech.max_level", { level: detection.max_level })}</>}
+        <div className="complexity">
+          <span>{t("tech.complexity")}</span>
+          <b>{detection.complexity.estimate}</b>
+          {detection.max_level && (
+            <>
+              <span className="dot" aria-hidden>·</span>
+              <span>{t("tech.max_level", { level: detection.max_level })}</span>
+            </>
+          )}
         </div>
       )}
     </div>

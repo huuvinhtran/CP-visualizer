@@ -40,11 +40,16 @@ export default function MonacoEditor({ value, onChange, diagnostics, readOnly, o
         ref.current = ed;
         setMounted(true);
         ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current?.());
+        // Monaco đo bề rộng ký tự lúc gắn; font tự host tải xong sau đó thì phải đo lại, nếu không con trỏ lệch chữ
+        document.fonts?.ready.then(() => monaco.editor.remeasureFonts());
       }}
       options={{
         readOnly,
         minimap: { enabled: false },
-        fontSize: 13.5,
+        fontSize: 13,
+        lineHeight: 20,
+        fontFamily: '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+        padding: { top: 8 },
         tabSize: 4,
         scrollBeyondLastLine: false,
         automaticLayout: true,

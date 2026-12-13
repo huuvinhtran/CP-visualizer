@@ -162,6 +162,7 @@ function Fenwick({ name }: { name: string }) {
   const nVar = step.globals["n"]?.value;
   const want = isNum(nVar) && nVar > 0 && nVar < 64 ? nVar + 1 : raw.length;
   const b = raw.length >= want ? raw : [...raw, ...Array<Json>(want - raw.length).fill(0)];
+  // bước trước cũng bị cắt đuôi 0: ô ngoài độ dài cũ là 0, không phải "vừa đổi"
   const prev = asArr(prevStep?.globals[name]?.value);
   const i = innermostInt(step, ["i", "x", "idx", "p", "pos"]);
   return (
@@ -172,7 +173,7 @@ function Fenwick({ name }: { name: string }) {
           const idx = k + 1;
           const lo = idx - (idx & -idx) + 1;
           return (
-            <span key={idx} className={"cell" + (prevStep && !same(prev[idx], x) ? " chg" : "") + (i === idx ? " hl" : "")}>
+            <span key={idx} className={"cell" + (prevStep && !same(idx < prev.length ? prev[idx] : 0, x) ? " chg" : "") + (i === idx ? " hl" : "")}>
               <i>{idx}</i>
               {fmt(x)}
               <i>

@@ -1,11 +1,14 @@
 // Call stack (frame trong cùng ở trên, tô xanh) + biến toàn cục. Bấm hai nút mũi tên cạnh tên biến để nhảy
 // tới lần đổi giá trị trước/sau của biến đó.
+import { useMemo, useRef } from "react";
 import type { Step, VarValue } from "../lib/types";
 import { changeKey, findChange, isNum, prevValue, same, type VarPath } from "../lib/trace";
 import { useViewer } from "../lib/store";
 import { useI18n } from "../i18n";
 import { ValueView, type Pointer } from "./ValueView";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { isElementCopy } from "../features/motion/planSeq";
+import { useListMotion } from "../features/motion/hooks";
 
 const POINTER_NAMES = ["i", "j", "k", "l", "r", "c", "lo", "hi", "mid", "left", "right", "pos", "idx", "p", "x", "y", "u", "v", "cur"];
 
@@ -26,9 +29,14 @@ function VarsTable({ vars, pathOf }: { vars: Record<string, VarValue>; pathOf: (
   const cur = useViewer((s) => s.step);
   const go = useViewer((s) => s.go);
   const idxNames = useViewer((s) => s.indexNames);
+  const code = useViewer((s) => s.trace!.code);
+  const from = useViewer((s) => s.from);
+  const lines = useMemo(() => code.split("\n"), [code]);
   const keys = Object.keys(vars).filter((k) => !k.startsWith("__"));
   if (!keys.length) return <div className="muted small pad">{t("vars.none")}</div>;
   const pointers = pointersOf(steps[cur]);
+  // chỉ khi vừa đi tới một bước: đi lùi thì giá trị cũ quay lại, không phải được chép
+  const ran = cur > 0 && from === cur - 1 ? (lines[steps[cur - 1].line - 1] ?? "") : "";
   return (
     <table className="vars">
       <tbody>
@@ -45,7 +53,9 @@ function VarsTable({ vars, pathOf }: { vars: Record<string, VarValue>; pathOf: (
           return (
             <tr key={k} className={chg || isNew ? "chg" : ""}>
               <td className="k">
-                <span title={v.type}>{k}</span>
+                <span title={v.type} tabIndex={-1}>
+                  {k}
+                </span>
                 <span className="jump">
                   <button
                     className="mini"
@@ -68,7 +78,7 @@ function VarsTable({ vars, pathOf }: { vars: Record<string, VarValue>; pathOf: (
                 </span>
               </td>
               <td className="v">
-                <ValueView v={v} prev={prev} pointers={pointers.filter((p) => idxNames.get(k)?.has(p.name))} />
+                <ValueView v={v} prev={prev} pointers={pointers.filter((p) => idxNames.get(k)?.has(p.name))} copy={ran !== "" && isElementCopy(ran, k)} />
               </td>
             </tr>
           );
@@ -82,22 +92,26 @@ export function StackPanel() {
   const { t } = useI18n();
   const st = useViewer((s) => s.trace!.steps[s.step]);
   const frames = st.stack.map((fr, i) => ({ fr, i })).reverse(); // trong cùng ở trên
+  const box = useRef<HTMLDivElement>(null);
+  useListMotion(box);
   return (
     <div className="panel">
-      <h2>
-        {t("panel.stack")} <span>{t("panel.depth", { depth: st.depth })}</span>
-      </h2>
-      <div className="frames">
+      <div className="ph">
+        <h2>{t("panel.stack")}</h2>
+        <span className="meta">{t("panel.depth", { depth: st.depth })}</span>
+      </div>
+      <div className="frames" ref={box}>
         {st.stack_truncated && <div className="muted small">{t("stack.truncated")}</div>}
         {groupElided(frames).map((g) =>
           "elided" in g ? (
-            <div key={"e" + g.from} className="frame elided muted small">
+            <div key={"e" + g.from} data-key={"e" + g.from} className="frame elided muted small">
               {t("stack.elided_group", { count: g.elided.length, funcs: summarizeFuncs(g.elided.map((x) => x.fr.func)) })}
             </div>
           ) : (
-            <div key={g.i} className={"frame" + (g.i === st.stack.length - 1 ? " top" : "")}>
+            <div key={g.i} data-key={g.i} className={"frame" + (g.i === st.stack.length - 1 ? " top" : "")}>
               <div className="fh">
-                {g.fr.func}()<span>{t("stack.line", { line: g.fr.line })}</span>
+                <span>{g.fr.func}()</span>
+                <span className="meta">{t("stack.line", { line: g.fr.line })}</span>
               </div>
               <VarsTable vars={g.fr.locals} pathOf={(name) => ({ scope: "l", frame: g.i, name })} />
             </div>

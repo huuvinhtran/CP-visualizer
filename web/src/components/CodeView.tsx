@@ -1,10 +1,12 @@
-// Code chỉ đọc với hai mũi tên kiểu Python Tutor: xanh nhạt = dòng vừa chạy, đỏ = dòng sắp chạy.
+// Code chỉ đọc với hai mũi tên kiểu Python Tutor: xanh nhạt = dòng vừa chạy, đỏ = dòng sắp chạy
+// (mũi tên đỏ nằm trên vạch dòng hiện tại, trượt theo bước: features/motion/ExecBar.tsx).
 // Bấm một dòng: chạy tới lần thực thi kế tiếp của dòng đó (hoặc đoán dòng trong chế độ dự đoán).
 import { useEffect, useMemo, useRef } from "react";
 import { useViewer } from "../lib/store";
 import { findLine, lineHits } from "../lib/trace";
 import { useI18n } from "../i18n";
 import { ArrowRight } from "lucide-react";
+import { ExecBar } from "../features/motion/ExecBar";
 
 export function CodeView({ hotLines }: { hotLines?: Set<number> }) {
   const { t } = useI18n();
@@ -53,6 +55,7 @@ export function CodeView({ hotLines }: { hotLines?: Set<number> }) {
 
   return (
     <div className="code" ref={boxRef} role="list" aria-label={t("code.aria")}>
+      <ExecBar line={nextLine} err={errLine === nextLine} />
       {lines.map((l, i) => {
         const n = i + 1;
         const cls = [
@@ -67,11 +70,7 @@ export function CodeView({ hotLines }: { hotLines?: Set<number> }) {
         return (
           <div key={i} className={cls} data-line={n} role="listitem" onClick={() => onLine(n)} title={hits.has(n) ? t("code.line_title", { n, hits: hits.get(n)! }) : t("code.never_ran")}>
             <span className="arrow" aria-hidden>
-              {n === nextLine ? (
-                <span className="a-next">
-                  <ArrowRight size={14} strokeWidth={2.25} />
-                </span>
-              ) : n === prevLine ? (
+              {n === prevLine && n !== nextLine ? (
                 <span className="a-prev">
                   <ArrowRight size={14} strokeWidth={2.25} />
                 </span>

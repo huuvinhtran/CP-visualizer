@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { SPEEDS, useViewer } from "../lib/store";
 import { callMarks } from "../lib/trace";
 import { useI18n } from "../i18n";
-import { Pause, Play, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
+import { ArrowUpFromDot, Pause, Play, RedoDot, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
+import { StepNarration } from "../features/motion/StepNarration";
 
 const JUMP = 10;
 
@@ -135,7 +136,7 @@ export function Controls() {
           <button className="icon" onClick={a.prev} title={t("ctl.prev")} aria-label={t("ctl.prev")}>
             <StepBack size={16} strokeWidth={1.75} aria-hidden />
           </button>
-          <button className="primary play" onClick={togglePlay} disabled={predict} title={t("ctl.play_title")}>
+          <button className="play" onClick={togglePlay} disabled={predict} title={t("ctl.play_title")}>
             {playing ? <Pause size={16} strokeWidth={1.75} aria-hidden /> : <Play size={16} strokeWidth={1.75} aria-hidden />}
             {playing ? t("ctl.pause") : t("ctl.play")}
           </button>
@@ -149,9 +150,15 @@ export function Controls() {
             <SkipForward size={16} strokeWidth={1.75} aria-hidden />
           </button>
         </span>
-        <span className="group kbd-only">
-          <button className="kbd-btn" onClick={a.over} title={t("ctl.over")}>F10</button>
-          <button className="kbd-btn" onClick={a.out} title={t("ctl.out")}>⇧F11</button>
+        <span className="group">
+          <button className="act" onClick={a.over} title={t("ctl.over")}>
+            <RedoDot size={16} strokeWidth={1.75} aria-hidden />
+            <span className="lbl">{t("ctl.over_label")}</span>
+          </button>
+          <button className="act" onClick={a.out} title={t("ctl.out")}>
+            <ArrowUpFromDot size={16} strokeWidth={1.75} aria-hidden />
+            <span className="lbl">{t("ctl.out_label")}</span>
+          </button>
         </span>
         <span className="stepbox">
           {t("ctl.step")}
@@ -193,6 +200,7 @@ export function Controls() {
             marks.map((m) => <span key={m.step} className="mark" style={{ left: `${(m.step / (total - 1)) * 100}%` }} title={t("ctl.call_mark", { func: m.func, step: m.step + 1 })} />)}
         </div>
       </div>
+      <StepNarration />
     </div>
   );
 }

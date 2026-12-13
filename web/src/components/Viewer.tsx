@@ -1,6 +1,6 @@
 // Trình xem trace: code + thanh tua + hình ngữ nghĩa + stack/biến + vào/ra.
 // Màn hình hẹp (điện thoại): phát lại chỉ đọc với 3 tab Code / Hình / Vào-ra.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useViewer } from "../lib/store";
 import { setStepParam } from "../lib/router";
 import { stdoutAt } from "../lib/trace";
@@ -9,6 +9,9 @@ import { CodeView } from "./CodeView";
 import { Controls } from "./Controls";
 import { SemanticPanel } from "./Semantic";
 import { GlobalsPanel, StackPanel } from "./VarsPanel";
+import { useStepMotion } from "../features/motion/useStepMotion";
+import { describeStep } from "../features/motion/describeStep";
+import { narrationText, Rich } from "../features/motion/StepNarration";
 
 function useNarrow() {
   const q = "(max-width: 820px)";
@@ -36,7 +39,7 @@ function IOPanel() {
         </div>
         <div>
           <div className="lbl">{t("io.stdout")}</div>
-          <pre>{stdoutAt(trace, step)}</pre>
+          <pre data-empty={t("io.empty")}>{stdoutAt(trace, step) || null}</pre>
         </div>
       </div>
     </div>
@@ -48,9 +51,10 @@ function LiveRegion() {
   const step = useViewer((s) => s.step);
   const single = useViewer((s) => s.single);
   const playing = useViewer((s) => s.playing);
-  const st = useViewer((s) => s.trace!.steps[s.step]);
+  const trace = useViewer((s) => s.trace!);
+  const st = trace.steps[step];
   // chỉ đọc khi đi từng bước, không đọc khi tự chạy hay kéo thanh tua
-  const msg = single && !playing ? t("aria.step", { step: step + 1, line: st.line, func: st.func }) : "";
+  const msg = single && !playing ? `${t("aria.step", { step: step + 1, line: st.line, func: st.func })}. ${narrationText(t, describeStep(trace, step))}` : "";
   return (
     <div className="sr-only" aria-live="polite">
       {msg}
@@ -64,6 +68,7 @@ export function Viewer({ syncUrl = true }: { syncUrl?: boolean }) {
   const step = useViewer((s) => s.step);
   const narrow = useNarrow();
   const predict = useViewer((s) => s.predict);
+  const motion = useStepMotion();
   const [tab, setTab] = useState<"code" | "viz" | "io">("code");
   const hot = useMemo(() => {
     if (!trace || (trace.status !== "timeout" && trace.status !== "step_limit")) return undefined;
@@ -83,18 +88,23 @@ export function Viewer({ syncUrl = true }: { syncUrl?: boolean }) {
 
   const st = trace.steps[step];
   const head = (
-    <h2>
-      {t("panel.code")}{" "}
-      <span>{t("viewer.lineinfo", { line: st.line, func: st.func })}</span>
-    </h2>
+    <div className="ph">
+      <h2>{t("panel.code")}</h2>
+      <span className="meta">
+        <Rich template={t("viewer.lineinfo")} vars={{ func: `${st.func}()`, line: st.line }} />
+      </span>
+    </div>
   );
+  const motionAttrs = { "data-motion": motion.on ? "on" : "off", style: { "--dur-step": `${motion.ms}ms` } as CSSProperties };
+  const tabs = ["code", "viz", "io"] as const;
 
   if (narrow) {
     return (
-      <div className="viewer narrow">
+      <div className="viewer narrow" {...motionAttrs}>
         <LiveRegion />
-        <div className="tabs" role="tablist">
-          {(["code", "viz", "io"] as const).map((k) => (
+        <div className="tabs" role="tablist" style={{ "--tab": tabs.indexOf(tab) } as CSSProperties}>
+          <span className="tab-ind" aria-hidden />
+          {tabs.map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
               {t(`tab.${k}`)}
             </button>
@@ -120,7 +130,7 @@ export function Viewer({ syncUrl = true }: { syncUrl?: boolean }) {
   }
 
   return (
-    <div className="viewer">
+    <div className="viewer" {...motionAttrs}>
       <LiveRegion />
       <Controls />
       <div className="viewer-grid">

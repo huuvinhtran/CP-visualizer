@@ -1,9 +1,12 @@
 // Hình theo ngữ nghĩa: segment tree (kiểu VisuAlgo: nút rộng theo đoạn, nhãn [l, r]), DSU (rừng),
 // Fenwick (ô i phụ trách đoạn [i − lowbit(i) + 1, i]). Vẽ bằng SVG, chữ qua text node.
+import { useRef } from "react";
 import type { Json, Step } from "../lib/types";
 import { fmt, innermostInt, isNum, same } from "../lib/trace";
 import { useViewer } from "../lib/store";
 import { useI18n } from "../i18n";
+import { useRiseOnChange } from "../features/motion/hooks";
+import { edgeKey, useTreeMotion } from "../features/motion/useTreeMotion";
 
 interface Node {
   id: number;
@@ -15,29 +18,32 @@ interface Node {
 }
 
 function TreeSVG({ nodes, edges, hl, path, chg }: { nodes: Node[]; edges: [number, number][]; hl: Set<number>; path?: Set<number>; chg: Set<number> }) {
+  const svg = useRef<SVGSVGElement>(null);
+  useTreeMotion(svg, nodes, edges);
   if (!nodes.length) return null;
   const W = Math.max(...nodes.map((n) => n.x + (n.w ?? 38) / 2)) + 12;
   const H = Math.max(...nodes.map((n) => n.y)) + 34;
   const pos = new Map(nodes.map((n) => [n.id, n]));
+  // vị trí nằm ở transform của nút (không ở x, y của từng hình) để useTreeMotion trượt cả nút
   return (
-    <svg width={W} height={H} className="tree" role="img">
+    <svg ref={svg} width={W} height={H} className="tree" role="img">
       {edges.map(([a, b]) => {
         const A = pos.get(a), B = pos.get(b);
         if (!A || !B) return null;
         const on = path?.has(a) && path?.has(b);
-        return <line key={`${a}-${b}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} className={on ? "edge on" : "edge"} />;
+        return <line key={edgeKey(a, b)} data-e={edgeKey(a, b)} x1={A.x} y1={A.y} x2={B.x} y2={B.y} className={on ? "edge on" : "edge"} />;
       })}
       {nodes.map((n) => {
         const w = n.w ?? 38;
         const cls = ["node", hl.has(n.id) ? "hl" : path?.has(n.id) ? "path" : "", chg.has(n.id) ? "chg" : ""].join(" ");
         return (
-          <g key={n.id} className={cls}>
-            <rect x={n.x - w / 2} y={n.y - 11} width={w} height={22} rx={6} />
-            <text x={n.x} y={n.y + 4} textAnchor="middle">
+          <g key={n.id} data-id={n.id} className={cls} transform={`translate(${n.x} ${n.y})`}>
+            <rect x={-w / 2} y={-11} width={w} height={22} rx={6} />
+            <text x={0} y={4} textAnchor="middle">
               {n.label}
             </text>
             {n.sub && (
-              <text x={n.x} y={n.y + 22} textAnchor="middle" className="sub">
+              <text x={0} y={22} textAnchor="middle" className="sub">
                 {n.sub}
               </text>
             )}
@@ -165,17 +171,19 @@ function Fenwick({ name }: { name: string }) {
   // bước trước cũng bị cắt đuôi 0: ô ngoài độ dài cũ là 0, không phải "vừa đổi"
   const prev = asArr(prevStep?.globals[name]?.value);
   const i = innermostInt(step, ["i", "x", "idx", "p", "pos"]);
+  const box = useRef<HTMLSpanElement>(null);
+  useRiseOnChange(box);
   return (
     <div className="sem">
       <div className="cap">{t("sem.fenwick", { name })}</div>
-      <span className="arr">
+      <span className="arr" ref={box}>
         {b.slice(1).map((x, k) => {
           const idx = k + 1;
           const lo = idx - (idx & -idx) + 1;
           return (
-            <span key={idx} className={"cell" + (prevStep && !same(idx < prev.length ? prev[idx] : 0, x) ? " chg" : "") + (i === idx ? " hl" : "")}>
+            <span key={idx} className={"cell" + (prevStep && !same(idx < prev.length ? prev[idx] : 0, x) ? " chg" : "") + (i === idx ? " hl" : "")} data-cell={idx}>
               <i>{idx}</i>
-              {fmt(x)}
+              <span className="cv">{fmt(x)}</span>
               <i>
                 [{lo}..{idx}]
               </i>

@@ -14,6 +14,10 @@ interface ViewerState {
   step: number;
   /** bước trước khi tới bước hiện tại bằng một lần "đi" (để biết là bước đơn → đọc ARIA) */
   single: boolean;
+  /** bước đang hiện ngay trước lần đi gần nhất: hoạt ảnh chỉ chạy khi hai bước liền nhau */
+  from: number;
+  /** ms giữa hai lần đi gần nhất (giữ phím mũi tên là tua, không có hoạt ảnh) */
+  gap: number;
   playing: boolean;
   speed: number; // chỉ số trong SPEEDS
   predict: boolean;
@@ -30,6 +34,8 @@ interface ViewerState {
   setEvidence: (lines: number[]) => void;
 }
 
+let lastGo = -Infinity;
+
 export const useViewer = create<ViewerState>((set, get) => ({
   trace: null,
   run: null,
@@ -38,6 +44,8 @@ export const useViewer = create<ViewerState>((set, get) => ({
   indexNames: new Map(),
   step: 0,
   single: false,
+  from: 0,
+  gap: Infinity,
   playing: false,
   speed: 2,
   predict: false,
@@ -47,24 +55,28 @@ export const useViewer = create<ViewerState>((set, get) => ({
   load: (trace, run, step = 0) => {
     const detection = run?.techniques ?? null;
     const n = trace?.steps.length ?? 0;
+    const at = n ? clamp(step, 0, n - 1) : 0;
     set({
       trace,
       run,
       detection,
       hints: trace ? semanticHints(trace.code, detection) : {},
       indexNames: trace ? indexNames(trace.code) : new Map(),
-      step: n ? clamp(step, 0, n - 1) : 0,
+      step: at,
+      from: at,
       single: false,
       playing: false,
       guesses: 0,
       correct: 0,
     });
   },
-  clear: () => set({ trace: null, run: null, detection: null, hints: {}, step: 0, playing: false }),
+  clear: () => set({ trace: null, run: null, detection: null, hints: {}, step: 0, from: 0, playing: false }),
   go: (i, single = false) => {
     const n = get().trace?.steps.length ?? 0;
     if (!n) return;
-    set({ step: clamp(i, 0, n - 1), single });
+    const now = performance.now();
+    set({ step: clamp(i, 0, n - 1), single, from: get().step, gap: now - lastGo });
+    lastGo = now;
   },
   setPlaying: (playing) => set({ playing }),
   setSpeed: (speed) => set({ speed: clamp(speed, 0, SPEEDS.length - 1) }),
